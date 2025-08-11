@@ -56,7 +56,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
       } else {
          toast({
             title: 'Success',
-            description: `Appointment has been ${status}.`,
+            description: `Appointment has been set to ${status}.`,
          });
       }
 
@@ -120,6 +120,15 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         {appointment.message && <p className="text-sm pt-2 italic">"{appointment.message}"</p>}
 
         <div className="flex justify-end space-x-2 pt-4 border-t">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleUpdateStatus('pending')}
+            disabled={isUpdating || appointment.status === 'pending'}
+          >
+            <Clock className="mr-2 h-4 w-4" />
+            Pending
+          </Button>
           <Button
             size="sm"
             variant="outline"
