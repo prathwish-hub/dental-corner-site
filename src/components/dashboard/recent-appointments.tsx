@@ -37,8 +37,8 @@ export function RecentAppointments({ appointments }: { appointments: Appointment
     return (
         <Card className="h-full">
             <CardHeader>
-                <CardTitle>Recent Appointments</CardTitle>
-                <CardDescription>A list of the latest appointments scheduled.</CardDescription>
+                <CardTitle>Today's Appointments</CardTitle>
+                <CardDescription>A list of appointments scheduled for today.</CardDescription>
             </CardHeader>
             <CardContent>
                 {appointments.length > 0 ? (
@@ -46,7 +46,7 @@ export function RecentAppointments({ appointments }: { appointments: Appointment
                     <TableHeader>
                         <TableRow>
                             <TableHead>Patient</TableHead>
-                            <TableHead>Date</TableHead>
+                            <TableHead>Time</TableHead>
                             <TableHead className="text-right">Status</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -57,7 +57,7 @@ export function RecentAppointments({ appointments }: { appointments: Appointment
                                         <div className="font-medium">{appointment.name}</div>
                                         <div className="text-sm text-muted-foreground">{appointment.service}</div>
                                     </TableCell>
-                                    <TableCell>{formatDate(appointment.preferredDate)}</TableCell>
+                                    <TableCell>{appointment.preferredTime}</TableCell>
                                     <TableCell className="text-right">
                                         <Badge variant={getStatusVariant(appointment.status)} className="capitalize">{appointment.status}</Badge>
                                     </TableCell>
@@ -68,8 +68,8 @@ export function RecentAppointments({ appointments }: { appointments: Appointment
                  ) : (
                     <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center h-full">
                         <CalendarOff className="h-12 w-12 text-muted-foreground" />
-                        <h3 className="mt-4 text-lg font-semibold">No Recent Appointments</h3>
-                        <p className="text-muted-foreground">New appointments will appear here.</p>
+                        <h3 className="mt-4 text-lg font-semibold">No Appointments Today</h3>
+                        <p className="text-muted-foreground">New appointments for today will appear here.</p>
                     </div>
                 )}
             </CardContent>

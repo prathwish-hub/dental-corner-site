@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, onSnapshot, query, where, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, orderBy, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { Appointment } from '@/lib/types';
@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { AddReceptionistDialog } from '@/components/receptionists/add-receptionist-dialog';
 import { PlusCircle } from 'lucide-react';
+import { isToday } from 'date-fns';
 
 export default function DashboardPage() {
   const { userData, loading: authLoading } = useAuth();
@@ -53,7 +54,12 @@ export default function DashboardPage() {
     totalReceptionists: receptionistsCount,
   };
 
-  const recentAppointments = appointments.slice(0, 5);
+  const todaysAppointments = appointments.filter(appointment => {
+    const apptDate = appointment.preferredDate instanceof Timestamp 
+      ? appointment.preferredDate.toDate() 
+      : new Date(appointment.preferredDate);
+    return isToday(apptDate);
+  });
 
   if (authLoading || loadingData) {
     return (
@@ -91,7 +97,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-7">
         <div className="lg:col-span-4">
-            <RecentAppointments appointments={recentAppointments} />
+            <RecentAppointments appointments={todaysAppointments} />
         </div>
         <div className="lg:col-span-3">
             {userData?.role === 'admin' && (
