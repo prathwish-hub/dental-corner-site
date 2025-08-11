@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/components/auth/auth-provider';
 import type { UserData } from '@/lib/types';
@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, PlusCircle, Trash2, Users } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreHorizontal, PlusCircle, Trash2, Users, UserPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Skeleton } from '../ui/skeleton';
@@ -21,6 +21,24 @@ import { deleteUser } from '@/ai/flows/delete-user-flow';
 const ReceptionistRow = ({ receptionist }: { receptionist: UserData }) => {
     const { toast } = useToast();
 
+    const handlePromote = async () => {
+        try {
+            const userRef = doc(db, 'users', receptionist.uid);
+            await updateDoc(userRef, { role: 'admin' });
+            toast({
+                title: 'Promotion Successful',
+                description: `${receptionist.name} has been promoted to Admin.`,
+            });
+        } catch (error) {
+            console.error('Promotion error:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not promote receptionist.',
+            });
+        }
+    };
+    
     const handleDelete = async () => {
         try {
             // First, delete the user from Firebase Auth via the Genkit flow
@@ -62,6 +80,11 @@ const ReceptionistRow = ({ receptionist }: { receptionist: UserData }) => {
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={handlePromote}>
+                                <UserPlus className="mr-2 h-4 w-4" />
+                                Promote to Admin
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
                              <AlertDialogTrigger asChild>
                                 <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">
                                     <Trash2 className="mr-2 h-4 w-4" />
