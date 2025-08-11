@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth } from '@/components/auth/auth-provider';
@@ -25,7 +26,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarClock, Users, UserCircle, LogOut, LoaderCircle, Tooth } from 'lucide-react';
+import { CalendarClock, Users, UserCircle, LogOut, LoaderCircle, Tooth, LayoutDashboard } from 'lucide-react';
 import React from 'react';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -48,6 +49,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const navItems = [
+    {
+      href: '/dashboard',
+      icon: LayoutDashboard,
+      label: 'Dashboard',
+      roles: ['admin', 'receptionist'],
+    },
     {
       href: '/appointments',
       icon: CalendarClock,
@@ -83,7 +90,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               .map((item) => (
                 <SidebarMenuItem key={item.href}>
                   <Link href={item.href} passHref>
-                    <SidebarMenuButton isActive={pathname === item.href} tooltip={item.label}>
+                    <SidebarMenuButton isActive={pathname.startsWith(item.href) && (pathname === item.href || item.href === '/dashboard' || item.href !== '/')} tooltip={item.label}>
                       <item.icon />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
