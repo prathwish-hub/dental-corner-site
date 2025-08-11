@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { LoaderCircle, KeyRound } from 'lucide-react';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { LoaderCircle, KeyRound, Save } from 'lucide-react';
+import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
+import { auth, db } from '@/lib/firebase';
 import { Skeleton } from '../ui/skeleton';
+import { doc, updateDoc } from 'firebase/firestore';
 
 const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -22,8 +23,9 @@ const formSchema = z.object({
 });
 
 export function ProfileForm() {
-  const { userData, loading: authLoading } = useAuth();
+  const { user, userData, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [passwordResetLoading, setPasswordResetLoading] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -35,17 +37,38 @@ export function ProfileForm() {
     },
   });
 
-  // Note: Updating user data (like name) is not implemented as it requires
-  // updating both Firebase Auth profile and Firestore, which can be complex.
-  // This form is primarily for display and password reset.
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    // This is a placeholder for a future update functionality.
-    toast({ title: "Profile is up-to-date." });
+    if (!user) {
+      toast({ variant: 'destructive', title: 'Not authenticated' });
+      return;
+    }
+    setLoading(true);
+    try {
+      if (auth.currentUser && auth.currentUser.displayName !== values.name) {
+         await updateProfile(auth.currentUser, { displayName: values.name });
+      }
+      
+      const userDocRef = doc(db, 'users', user.uid);
+      await updateDoc(userDocRef, { name: values.name });
+
+      toast({
+        title: 'Success',
+        description: 'Your profile has been updated.',
+      });
+    } catch (error) {
+       toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to update profile. Please try again.',
+      });
+    } finally {
+      setLoading(false);
+    }
   }
 
   const handlePasswordReset = async () => {
     if (!userData?.email) return;
-    setLoading(true);
+    setPasswordResetLoading(true);
     try {
       await sendPasswordResetEmail(auth, userData.email);
       toast({
@@ -59,7 +82,7 @@ export function ProfileForm() {
         description: 'Failed to send reset email. Please try again later.',
       });
     } finally {
-      setLoading(false);
+      setPasswordResetLoading(false);
     }
   }
 
@@ -98,7 +121,7 @@ export function ProfileForm() {
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled />
+                    <Input {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -133,16 +156,17 @@ export function ProfileForm() {
           </CardContent>
           <CardFooter className="flex flex-col sm:flex-row items-center justify-between border-t px-6 py-4 gap-4">
              <Button
+                type="button"
                 variant="outline"
                 onClick={handlePasswordReset}
-                disabled={loading}
+                disabled={passwordResetLoading}
                 className="w-full sm:w-auto"
               >
-                <KeyRound className="mr-2 h-4 w-4" />
+                {passwordResetLoading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
                 Change Password
               </Button>
-            <Button type="submit" disabled className="w-full sm:w-auto invisible">
-              {loading && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+              {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Save Changes
             </Button>
           </CardFooter>
