@@ -82,11 +82,10 @@ export function LoginForm() {
             </FormItem>
           )}
         />
-        <div className="flex items-center justify-between">
-          <div />
-          <Link href="/forgot-password" passHref>
-            <Button variant="link" className="p-0 h-auto">Forgot password?</Button>
-          </Link>
+        <div className="flex items-center justify-end">
+          <Button asChild variant="link" className="p-0 h-auto">
+            <Link href="/forgot-password">Forgot password?</Link>
+          </Button>
         </div>
         <Button type="submit" className="w-full" disabled={loading}>
           {loading && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
