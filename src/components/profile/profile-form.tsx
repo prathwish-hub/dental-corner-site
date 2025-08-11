@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { LoaderCircle, KeyRound, Save } from 'lucide-react';
+import { LoaderCircle, KeyRound, Save, UserCircle } from 'lucide-react';
 import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
 import { Skeleton } from '../ui/skeleton';
@@ -39,10 +39,6 @@ export function ProfileForm() {
     },
   });
   
-  const getInitials = (name: string) => {
-    return name?.split(' ').map((n) => n[0]).join('') || '';
-  };
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
       toast({ variant: 'destructive', title: 'Not authenticated' });
@@ -123,7 +119,9 @@ export function ProfileForm() {
           <CardContent className="space-y-4">
             <div className="flex justify-center mb-6">
                 <Avatar className="h-24 w-24">
-                    <AvatarFallback className="text-3xl">{getInitials(userData.name)}</AvatarFallback>
+                    <AvatarFallback className="text-3xl bg-muted">
+                        <UserCircle className="h-20 w-20 text-muted-foreground" />
+                    </AvatarFallback>
                 </Avatar>
             </div>
 
