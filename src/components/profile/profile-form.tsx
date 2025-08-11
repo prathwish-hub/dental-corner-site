@@ -70,12 +70,20 @@ export function ProfileForm() {
             photoURL = await getDownloadURL(snapshot.ref);
         }
 
+        const dataToUpdate: { name: string; photoURL?: string } = {
+            name: values.name,
+        };
+
+        if (photoURL) {
+            dataToUpdate.photoURL = photoURL;
+        }
+
         if (auth.currentUser) {
             await updateProfile(auth.currentUser, { displayName: values.name, photoURL });
         }
       
         const userDocRef = doc(db, 'users', user.uid);
-        await updateDoc(userDocRef, { name: values.name, photoURL });
+        await updateDoc(userDocRef, dataToUpdate);
 
         toast({
             title: 'Success',
