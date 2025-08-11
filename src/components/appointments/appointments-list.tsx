@@ -13,24 +13,61 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall } from 'lucide-react';
 import { format } from 'date-fns';
+import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   const { toast } = useToast();
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const formatDate = (date: string | Timestamp) => {
+    if (date instanceof Timestamp) {
+      return format(date.toDate(), 'PPP');
+    }
+    return format(new Date(date), 'PPP');
+  }
 
   const handleUpdateStatus = async (status: AppointmentStatus) => {
+    setIsUpdating(true);
     const appointmentRef = doc(db, 'appointments', appointment.id);
     try {
       await updateDoc(appointmentRef, { status });
-      toast({
-        title: 'Success',
-        description: `Appointment has been ${status}.`,
-      });
-    } catch (error) {
+      
+      if (status === 'confirmed') {
+          const notificationResult = await sendConfirmation({
+            name: appointment.name,
+            email: appointment.email,
+            phone: appointment.phone,
+            date: formatDate(appointment.preferredDate),
+            time: appointment.preferredTime,
+            service: appointment.service,
+          });
+          if (notificationResult.success) {
+              toast({
+                title: 'Success',
+                description: `Appointment confirmed and notifications sent.`,
+              });
+          } else {
+               toast({
+                variant: 'destructive',
+                title: 'Warning',
+                description: `Appointment confirmed, but failed to send notifications. ${notificationResult.message}`,
+              });
+          }
+      } else {
+         toast({
+            title: 'Success',
+            description: `Appointment has been ${status}.`,
+         });
+      }
+
+    } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'Failed to update appointment status.',
+        description: error.message || 'Failed to update appointment status.',
       });
+    } finally {
+        setIsUpdating(false);
     }
   };
 
@@ -44,13 +81,6 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         return 'destructive';
     }
   };
-
-  const formatDate = (date: string | Timestamp) => {
-    if (date instanceof Timestamp) {
-      return format(date.toDate(), 'PPP');
-    }
-    return format(new Date(date), 'PPP');
-  }
 
   return (
     <Card>
@@ -94,7 +124,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
             size="sm"
             variant="outline"
             onClick={() => handleUpdateStatus('canceled')}
-            disabled={appointment.status === 'canceled'}
+            disabled={isUpdating || appointment.status === 'canceled'}
           >
             <X className="mr-2 h-4 w-4" />
             Cancel
@@ -102,7 +132,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
           <Button
             size="sm"
             onClick={() => handleUpdateStatus('confirmed')}
-            disabled={appointment.status === 'confirmed'}
+            disabled={isUpdating || appointment.status === 'confirmed'}
           >
             <Check className="mr-2 h-4 w-4" />
             Confirm
