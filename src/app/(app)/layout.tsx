@@ -120,7 +120,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                 <Avatar className="h-8 w-8">
-                  <AvatarImage src={userData.photoURL} alt={userData.name} />
                   <AvatarFallback>{getInitials(userData.name)}</AvatarFallback>
                 </Avatar>
               </Button>

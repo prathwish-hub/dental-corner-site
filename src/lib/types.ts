@@ -7,7 +7,6 @@ export interface UserData {
   name: string;
   email: string;
   role: UserRole;
-  photoURL?: string;
   createdBy?: string; // UID of admin who created the receptionist
 }
 
