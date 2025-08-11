@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -10,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Check, X, Clock, CalendarIcon } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall } from 'lucide-react';
 import { format } from 'date-fns';
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -63,12 +64,32 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex items-center text-sm text-muted-foreground">
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            <span>{formatDate(appointment.preferredDate)} at {appointment.preferredTime}</span>
+        <div className="space-y-2 text-sm text-muted-foreground">
+            <div className="flex items-center">
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                <span>{formatDate(appointment.preferredDate)} at {appointment.preferredTime}</span>
+            </div>
+            <div className="flex items-center">
+                <Mail className="mr-2 h-4 w-4" />
+                <a href={`mailto:${appointment.email}`} className="hover:underline">{appointment.email}</a>
+            </div>
+             <div className="flex items-center justify-between">
+                <div className="flex items-center">
+                    <Phone className="mr-2 h-4 w-4" />
+                    <span>{appointment.phone}</span>
+                </div>
+                <Button asChild variant="outline" size="sm">
+                    <a href={`tel:${appointment.phone}`}>
+                        <PhoneCall className="mr-2 h-4 w-4" />
+                        Call
+                    </a>
+                </Button>
+            </div>
         </div>
-        <p className="text-sm">{appointment.message}</p>
-        <div className="flex justify-end space-x-2 pt-4">
+        
+        {appointment.message && <p className="text-sm pt-2 italic">"{appointment.message}"</p>}
+
+        <div className="flex justify-end space-x-2 pt-4 border-t">
           <Button
             size="sm"
             variant="outline"
