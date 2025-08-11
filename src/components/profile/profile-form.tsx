@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -10,11 +11,13 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { LoaderCircle, KeyRound, Save } from 'lucide-react';
+import { LoaderCircle, KeyRound, Save, Camera } from 'lucide-react';
 import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, storage } from '@/lib/firebase';
 import { Skeleton } from '../ui/skeleton';
 import { doc, updateDoc } from 'firebase/firestore';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
 const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -26,6 +29,9 @@ export function ProfileForm() {
   const { user, userData, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [passwordResetLoading, setPasswordResetLoading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -37,6 +43,18 @@ export function ProfileForm() {
     },
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        setSelectedImage(file);
+        setPreviewImage(URL.createObjectURL(file));
+    }
+  };
+
+  const getInitials = (name: string) => {
+    return name?.split(' ').map((n) => n[0]).join('') || '';
+  };
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
       toast({ variant: 'destructive', title: 'Not authenticated' });
@@ -44,17 +62,28 @@ export function ProfileForm() {
     }
     setLoading(true);
     try {
-      if (auth.currentUser && auth.currentUser.displayName !== values.name) {
-         await updateProfile(auth.currentUser, { displayName: values.name });
-      }
-      
-      const userDocRef = doc(db, 'users', user.uid);
-      await updateDoc(userDocRef, { name: values.name });
+        let photoURL = userData?.photoURL;
+        
+        if (selectedImage) {
+            const storageRef = ref(storage, `profile-images/${user.uid}/${selectedImage.name}`);
+            const snapshot = await uploadBytes(storageRef, selectedImage);
+            photoURL = await getDownloadURL(snapshot.ref);
+        }
 
-      toast({
-        title: 'Success',
-        description: 'Your profile has been updated.',
-      });
+        if (auth.currentUser) {
+            await updateProfile(auth.currentUser, { displayName: values.name, photoURL });
+        }
+      
+        const userDocRef = doc(db, 'users', user.uid);
+        await updateDoc(userDocRef, { name: values.name, photoURL });
+
+        toast({
+            title: 'Success',
+            description: 'Your profile has been updated.',
+        });
+        setSelectedImage(null);
+        setPreviewImage(null);
+
     } catch (error) {
        toast({
         variant: 'destructive',
@@ -114,6 +143,25 @@ export function ProfileForm() {
             <CardDescription>This is your profile information.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex justify-center mb-6">
+                <div className="relative">
+                    <Avatar className="h-24 w-24 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                        <AvatarImage src={previewImage || userData.photoURL} alt={userData.name} />
+                        <AvatarFallback className="text-3xl">{getInitials(userData.name)}</AvatarFallback>
+                    </Avatar>
+                    <div className="absolute bottom-0 right-0 flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                        <Camera className="h-4 w-4" />
+                    </div>
+                    <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleImageChange}
+                        className="hidden"
+                        accept="image/png, image/jpeg"
+                    />
+                </div>
+            </div>
+
             <FormField
               control={form.control}
               name="name"
