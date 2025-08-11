@@ -16,19 +16,23 @@ import { MoreHorizontal, PlusCircle, Trash2, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Skeleton } from '../ui/skeleton';
+import { deleteUser } from '@/ai/flows/delete-user-flow';
 
 const ReceptionistRow = ({ receptionist }: { receptionist: UserData }) => {
     const { toast } = useToast();
 
     const handleDelete = async () => {
-        // Note: This only deletes the user record from Firestore.
-        // True user deletion requires Firebase Admin SDK in a secure backend environment (e.g., Cloud Function).
-        // This action makes the user disappear from the app's lists.
         try {
+            // First, delete the user from Firebase Auth via the Genkit flow
+            await deleteUser({ uid: receptionist.uid });
+            
+            // Then, delete the user record from Firestore
             await deleteDoc(doc(db, "users", receptionist.uid));
-            toast({ title: "Receptionist Removed", description: `${receptionist.name} has been removed from the list.` });
+            
+            toast({ title: "Receptionist Deleted", description: `${receptionist.name} has been successfully deleted.` });
         } catch (error) {
-            toast({ variant: "destructive", title: "Error", description: "Could not remove receptionist." });
+            console.error("Deletion error:", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not delete receptionist. They may have been partially removed. Please check the console." });
         }
     };
     
@@ -70,7 +74,7 @@ const ReceptionistRow = ({ receptionist }: { receptionist: UserData }) => {
                         <AlertDialogHeader>
                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                This will permanently remove the receptionist from the list. This action cannot be undone.
+                                This will permanently delete the receptionist's account and data. This action cannot be undone.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
