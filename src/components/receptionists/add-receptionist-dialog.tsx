@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { initializeApp } from 'firebase/app';
+import { initializeApp, deleteApp, getApp, getApps } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { db, firebaseConfig } from '@/lib/firebase';
@@ -41,16 +41,14 @@ export function AddReceptionistDialog({ children }: { children: React.ReactNode 
     }
     setLoading(true);
 
-    // Use a temporary secondary Firebase app to create user without signing out the admin
-    const secondaryAppName = 'secondary-auth';
-    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAppName = 'secondary-auth-app-for-creation';
+    const secondaryApp = getApps().find(app => app.name === secondaryAppName) || initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
       const userCredential = await createUserWithEmailAndPassword(secondaryAuth, values.email, values.password);
       const newUser = userCredential.user;
 
-      // Add user details to Firestore
       await setDoc(doc(db, 'users', newUser.uid), {
         name: values.name,
         email: values.email,
@@ -71,9 +69,11 @@ export function AddReceptionistDialog({ children }: { children: React.ReactNode 
         description: error.message || 'An unknown error occurred.',
       });
     } finally {
-        await secondaryAuth.signOut();
-        // `deleteApp(secondaryApp)` could be used here but can cause issues if called too quickly.
-        // For this app's lifecycle, it's okay to leave it.
+        try {
+            await deleteApp(secondaryApp);
+        } catch (error) {
+            console.error("Error deleting secondary app:", error);
+        }
         setLoading(false);
     }
   }

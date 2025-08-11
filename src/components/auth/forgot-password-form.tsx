@@ -19,6 +19,7 @@ const formSchema = z.object({
 
 export function ForgotPasswordForm() {
   const [loading, setLoading] = useState(false);
+  const [isSent, setIsSent] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -30,18 +31,24 @@ export function ForgotPasswordForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
+    setIsSent(false);
     try {
       await sendPasswordResetEmail(auth, values.email);
       toast({
         title: 'Check your email',
         description: 'A password reset link has been sent to your email address.',
       });
+      setIsSent(true);
       form.reset();
     } catch (error: any) {
-      toast({
+       let errorMessage = 'Failed to send reset email. Please try again.';
+       if (error.code === 'auth/user-not-found') {
+           errorMessage = 'No user found with this email address.';
+       }
+       toast({
         variant: 'destructive',
         title: 'Error',
-        description: error.message || 'Failed to send reset email.',
+        description: errorMessage,
       });
     } finally {
       setLoading(false);
@@ -64,9 +71,9 @@ export function ForgotPasswordForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading || isSent}>
           {loading && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
-          Send Reset Link
+          {isSent ? 'Reset Link Sent' : 'Send Reset Link'}
         </Button>
         <Button variant="link" className="w-full" asChild>
           <Link href="/login">Back to Login</Link>
