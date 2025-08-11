@@ -10,9 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Calendar } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -23,6 +23,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
     if (date instanceof Timestamp) {
       return format(date.toDate(), 'PPP');
     }
+    // When date is a string from Firestore, it's in ISO format
     return format(new Date(date), 'PPP');
   }
 
@@ -119,7 +120,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         
         {appointment.message && <p className="text-sm pt-2 italic">"{appointment.message}"</p>}
 
-        <div className="flex justify-end space-x-2 pt-4 border-t">
+        <div className="flex flex-wrap justify-end gap-2 pt-4 border-t">
           <Button
             size="sm"
             variant="outline"
@@ -155,7 +156,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
 export function AppointmentsList() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<AppointmentStatus | 'all'>('all');
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('preferredDate', 'desc'));
@@ -166,57 +167,69 @@ export function AppointmentsList() {
       });
       setAppointments(appts);
       setLoading(false);
+    }, () => {
+        setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
-  const filteredAppointments = useMemo(() => {
-    if (activeTab === 'all') return appointments;
-    return appointments.filter((appt) => appt.status === activeTab);
-  }, [appointments, activeTab]);
+  const appointmentsForSelectedDay = useMemo(() => {
+    if (!selectedDate) return [];
+    return appointments.filter((appt) => {
+        const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
+        return isSameDay(apptDate, selectedDate);
+    });
+  }, [appointments, selectedDate]);
 
   if (loading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {[...Array(6)].map((_, i) => (
-          <Card key={i}>
-            <CardHeader>
-              <Skeleton className="h-6 w-1/2" />
-              <Skeleton className="h-4 w-1/4" />
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-1">
+            <Card>
+                <CardContent className="p-2">
+                    <Skeleton className="w-full aspect-square" />
+                </CardContent>
+            </Card>
+        </div>
+        <div className="md:col-span-2 space-y-4">
+             <Skeleton className="h-44 w-full" />
+             <Skeleton className="h-44 w-full" />
+        </div>
       </div>
     );
   }
 
   return (
-    <Tabs onValueChange={(value) => setActiveTab(value as any)} defaultValue="all">
-      <TabsList className="grid w-full grid-cols-4 mb-4">
-        <TabsTrigger value="all">All</TabsTrigger>
-        <TabsTrigger value="pending">Pending</TabsTrigger>
-        <TabsTrigger value="confirmed">Confirmed</TabsTrigger>
-        <TabsTrigger value="canceled">Canceled</TabsTrigger>
-      </TabsList>
-      
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filteredAppointments.length > 0 ? (
-          filteredAppointments.map((appointment) => (
-            <AppointmentCard key={appointment.id} appointment={appointment} />
-          ))
-        ) : (
-          <div className="col-span-full flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center">
-            <Clock className="h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-semibold">No appointments found</h3>
-            <p className="text-muted-foreground">There are no appointments with this status.</p>
-          </div>
-        )}
-      </div>
-    </Tabs>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-1">
+            <Card>
+                <CardContent className="p-0">
+                    <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={setSelectedDate}
+                        className="w-full"
+                        classNames={{
+                          month: "space-y-4 p-3",
+                        }}
+                    />
+                </CardContent>
+            </Card>
+        </div>
+        <div className="lg:col-span-2 space-y-4">
+            {appointmentsForSelectedDay.length > 0 ? (
+            appointmentsForSelectedDay.map((appointment) => (
+                <AppointmentCard key={appointment.id} appointment={appointment} />
+            ))
+            ) : (
+            <div className="col-span-full flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center h-full">
+                <CalendarIcon className="h-12 w-12 text-muted-foreground" />
+                <h3 className="mt-4 text-lg font-semibold">No appointments</h3>
+                <p className="text-muted-foreground">There are no appointments scheduled for this day.</p>
+            </div>
+            )}
+        </div>
+    </div>
   );
 }
