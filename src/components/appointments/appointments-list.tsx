@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Calendar } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall } from 'lucide-react';
-import { format, isSameDay } from 'date-fns';
+import { format, isSameDay, startOfDay } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -181,6 +181,15 @@ export function AppointmentsList() {
         return isSameDay(apptDate, selectedDate);
     });
   }, [appointments, selectedDate]);
+  
+  const appointmentDates = useMemo(() => {
+    const dates = new Set<number>();
+    appointments.forEach((appt) => {
+        const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
+        dates.add(startOfDay(apptDate).getTime());
+    });
+    return Array.from(dates).map(time => new Date(time));
+  }, [appointments]);
 
   if (loading) {
     return (
@@ -212,6 +221,13 @@ export function AppointmentsList() {
                         className="w-full"
                         classNames={{
                           month: "space-y-4 p-3",
+                          day_cell: "relative",
+                        }}
+                        modifiers={{
+                           hasAppointment: appointmentDates,
+                        }}
+                        modifiersClassNames={{
+                            hasAppointment: "has-appointment",
                         }}
                     />
                 </CardContent>
