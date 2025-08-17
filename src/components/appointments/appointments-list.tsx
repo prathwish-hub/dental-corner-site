@@ -11,13 +11,20 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Calendar } from '@/components/ui/calendar';
-import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown, MessageCircle } from 'lucide-react';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
+import * as XLSX from 'xlsx';
+import { sendSingleReminder } from '@/ai/flows/send-single-reminder-flow';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { MoreHorizontal } from 'lucide-react';
+
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isSending, setIsSending] = useState(false);
 
   const formatDate = (date: string | Timestamp) => {
     if (date instanceof Timestamp) {
@@ -34,25 +41,33 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
       await updateDoc(appointmentRef, { status });
       
       if (status === 'confirmed') {
-          const notificationResult = await sendConfirmation({
-            name: appointment.name,
-            email: appointment.email,
-            phone: appointment.phone,
-            date: formatDate(appointment.preferredDate),
-            time: appointment.preferredTime,
-            service: appointment.service,
-          });
-          if (notificationResult.success) {
-              toast({
-                title: 'Success',
-                description: `Appointment confirmed and notifications sent.`,
-              });
-          } else {
-               toast({
+          try {
+            const notificationResult = await sendConfirmation({
+                name: appointment.name,
+                email: appointment.email,
+                phone: appointment.phone,
+                date: formatDate(appointment.preferredDate),
+                time: appointment.preferredTime,
+                service: appointment.service,
+            });
+            if (notificationResult.success) {
+                toast({
+                    title: 'Success',
+                    description: `Appointment confirmed and notifications sent.`,
+                });
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Warning',
+                    description: `Appointment confirmed, but failed to send notifications. ${notificationResult.message}`,
+                });
+            }
+          } catch (e: any) {
+             toast({
                 variant: 'destructive',
-                title: 'Warning',
-                description: `Appointment confirmed, but failed to send notifications. ${notificationResult.message}`,
-              });
+                title: 'Notification Error',
+                description: `Appointment confirmed, but failed to send notifications: ${e.message}`,
+            });
           }
       } else {
          toast({
@@ -83,6 +98,40 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
     }
   };
 
+  const handleSendReminder = async () => {
+    setIsSending(true);
+    try {
+        const result = await sendSingleReminder({
+            name: appointment.name,
+            phone: appointment.phone,
+            date: formatDate(appointment.preferredDate),
+            time: appointment.preferredTime,
+            service: appointment.service,
+        });
+
+        if (result.success) {
+            toast({
+                title: 'Reminder Sent',
+                description: `A WhatsApp reminder has been sent to ${appointment.name}.`,
+            });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Failed to Send Reminder',
+                description: result.message,
+            });
+        }
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'An unexpected error occurred while sending the reminder.',
+        });
+    } finally {
+        setIsSending(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -91,7 +140,53 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
                 <CardTitle>{appointment.name}</CardTitle>
                 <CardDescription>{appointment.service}</CardDescription>
             </div>
-            <Badge variant={getStatusVariant(appointment.status)} className="capitalize">{appointment.status}</Badge>
+             <div className="flex items-center gap-2">
+                <Badge variant={getStatusVariant(appointment.status)} className="capitalize">{appointment.status}</Badge>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('confirmed')} disabled={isUpdating || appointment.status === 'confirmed'}>
+                            <Check className="mr-2 h-4 w-4" />
+                            <span>Confirm</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('pending')} disabled={isUpdating || appointment.status === 'pending'}>
+                           <Clock className="mr-2 h-4 w-4" />
+                            <span>Set to Pending</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('canceled')} disabled={isUpdating || appointment.status === 'canceled'}>
+                            <X className="mr-2 h-4 w-4" />
+                            <span>Cancel</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={isSending}>
+                                    <MessageCircle className="mr-2 h-4 w-4" />
+                                    <span>Send Reminder</span>
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Send WhatsApp Reminder?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will send a reminder message to {appointment.name} at {appointment.phone}. Are you sure?
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleSendReminder} disabled={isSending}>
+                                        {isSending ? 'Sending...' : 'Yes, Send Reminder'}
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -118,36 +213,8 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
             </div>
         </div>
         
-        {appointment.message && <p className="text-sm pt-2 italic">"{appointment.message}"</p>}
+        {appointment.message && <p className="text-sm pt-2 italic border-t mt-4">"{appointment.message}"</p>}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-4 border-t">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleUpdateStatus('pending')}
-            disabled={isUpdating || appointment.status === 'pending'}
-          >
-            <Clock className="mr-2 h-4 w-4" />
-            Pending
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleUpdateStatus('canceled')}
-            disabled={isUpdating || appointment.status === 'canceled'}
-          >
-            <X className="mr-2 h-4 w-4" />
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => handleUpdateStatus('confirmed')}
-            disabled={isUpdating || appointment.status === 'confirmed'}
-          >
-            <Check className="mr-2 h-4 w-4" />
-            Confirm
-          </Button>
-        </div>
       </CardContent>
     </Card>
   );
@@ -156,7 +223,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
 export function AppointmentsList() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('preferredDate', 'desc'));
@@ -175,7 +242,7 @@ export function AppointmentsList() {
   }, []);
 
   const appointmentsForSelectedDay = useMemo(() => {
-    if (!selectedDate) return [];
+    if (!selectedDate) return appointments; // Show all if no date is selected
     return appointments.filter((appt) => {
         const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
         return isSameDay(apptDate, selectedDate);
@@ -190,6 +257,24 @@ export function AppointmentsList() {
     });
     return Array.from(dates).map(time => new Date(time));
   }, [appointments]);
+
+  const handleExport = () => {
+    const dataToExport = appointments.map(a => ({
+        Name: a.name,
+        Email: a.email,
+        Phone: a.phone,
+        Service: a.service,
+        Date: a.preferredDate instanceof Timestamp ? format(a.preferredDate.toDate(), 'PPP') : format(new Date(a.preferredDate), 'PPP'),
+        Time: a.preferredTime,
+        Status: a.status,
+        Message: a.message || '',
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Appointments");
+    XLSX.writeFile(workbook, "AppointmentsReport.xlsx");
+  };
 
   if (loading) {
     return (
@@ -210,6 +295,19 @@ export function AppointmentsList() {
   }
 
   return (
+    <>
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+        <div>
+            <h1 className="text-3xl font-bold font-headline">Appointments</h1>
+            <p className="text-muted-foreground">
+              View and manage all scheduled appointments.
+            </p>
+        </div>
+        <Button onClick={handleExport}>
+            <FileDown className="mr-2 h-4 w-4" />
+            Export to Excel
+        </Button>
+    </div>
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-1">
             <Card>
@@ -229,6 +327,11 @@ export function AppointmentsList() {
                         modifiersClassNames={{
                             hasAppointment: "has-appointment",
                         }}
+                        footer={
+                            <div className="p-2 border-t">
+                                <Button variant="ghost" className="w-full" onClick={() => setSelectedDate(undefined)}>View All Appointments</Button>
+                            </div>
+                        }
                     />
                 </CardContent>
             </Card>
@@ -239,7 +342,7 @@ export function AppointmentsList() {
                 <AppointmentCard key={appointment.id} appointment={appointment} />
             ))
             ) : (
-            <div className="col-span-full flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center h-full">
+            <div className="col-span-full flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center h-[calc(100%-2rem)]">
                 <CalendarIcon className="h-12 w-12 text-muted-foreground" />
                 <h3 className="mt-4 text-lg font-semibold">No appointments</h3>
                 <p className="text-muted-foreground">There are no appointments scheduled for this day.</p>
@@ -247,5 +350,6 @@ export function AppointmentsList() {
             )}
         </div>
     </div>
+    </>
   );
 }
