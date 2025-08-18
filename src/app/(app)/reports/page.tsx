@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, FileDown, LoaderCircle, CheckCircle, XCircle, Clock } from "lucide-react";
-import { format, startOfDay, endOfDay } from "date-fns";
+import { format, startOfDay, endOfDay, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
 import * as XLSX from 'xlsx';
-import { collection, getDocs, query, Timestamp, where } from "firebase/firestore";
+import { collection, getDocs, query, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Appointment, AppointmentStatus } from "@/lib/types";
+import { Appointment } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 
 interface AppointmentStats {
@@ -25,83 +25,74 @@ interface AppointmentStats {
 
 export default function ReportsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
-  const [loading, setLoading] = useState(false);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [allAppointments, setAllAppointments] = useState<Appointment[]>([]);
+  const [filteredAppointments, setFilteredAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (dateRange?.from && dateRange?.to) {
-        fetchReportData();
-    } else {
-        setAppointments([]);
-        setStats(null);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateRange]);
-
-  const fetchReportData = async () => {
-    if (!dateRange || !dateRange.from || !dateRange.to) {
-      toast({
-        variant: "destructive",
-        title: "Date Range Required",
-        description: "Please select both a 'from' and 'to' date.",
-      });
-      return;
-    }
-    
-    setLoading(true);
-    setStats(null);
-    setAppointments([]);
-
-    try {
-      const start = startOfDay(dateRange.from);
-      const end = endOfDay(dateRange.to);
-
-      const appointmentsQuery = query(
-        collection(db, 'appointments'),
-        where('preferredDate', '>=', Timestamp.fromDate(start)),
-        where('preferredDate', '<=', Timestamp.fromDate(end))
-      );
-
-      const querySnapshot = await getDocs(appointmentsQuery);
-      const fetchedAppointments: Appointment[] = [];
-      querySnapshot.forEach((doc) => {
-        fetchedAppointments.push({ id: doc.id, ...doc.data() } as Appointment);
-      });
-      
-      setAppointments(fetchedAppointments);
-
-      if (fetchedAppointments.length === 0) {
-        toast({
-          title: "No Data",
-          description: "There are no appointments within the selected date range.",
+    const fetchAllAppointments = async () => {
+      setLoading(true);
+      try {
+        const appointmentsQuery = query(collection(db, 'appointments'));
+        const querySnapshot = await getDocs(appointmentsQuery);
+        const fetchedAppointments: Appointment[] = [];
+        querySnapshot.forEach((doc) => {
+          fetchedAppointments.push({ id: doc.id, ...doc.data() } as Appointment);
         });
-        setStats({ confirmed: 0, pending: 0, canceled: 0, total: 0 });
-      } else {
+        
+        setAllAppointments(fetchedAppointments);
+
         const newStats: AppointmentStats = { confirmed: 0, pending: 0, canceled: 0, total: 0 };
         for (const appt of fetchedAppointments) {
             if (Object.keys(newStats).includes(appt.status)) {
-                newStats[appt.status]++;
+                newStats[appt.status as keyof AppointmentStats]++;
             }
         }
         newStats.total = fetchedAppointments.length;
         setStats(newStats);
-      }
 
-    } catch (error: any) {
+      } catch (error: any) {
         toast({
             variant: "destructive",
             title: "Error Fetching Data",
             description: error.message || "An unexpected error occurred."
-        })
-    } finally {
+        });
+      } finally {
         setLoading(false);
+      }
+    };
+
+    fetchAllAppointments();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (dateRange?.from && dateRange?.to) {
+        const start = startOfDay(dateRange.from);
+        const end = endOfDay(dateRange.to);
+
+        const filtered = allAppointments.filter(appt => {
+            const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
+            return isWithinInterval(apptDate, { start, end });
+        });
+        setFilteredAppointments(filtered);
+
+        if (filtered.length === 0) {
+          toast({
+            title: "No Data",
+            description: "There are no appointments within the selected date range to export.",
+          });
+        }
+    } else {
+        setFilteredAppointments([]);
     }
-  }
+  }, [dateRange, allAppointments, toast]);
+
 
   const handleExport = async () => {
-    if (appointments.length === 0) {
+    if (filteredAppointments.length === 0) {
         toast({
             title: "No Data to Export",
             description: "There is no data for the selected range to export.",
@@ -109,7 +100,7 @@ export default function ReportsPage() {
         return;
     }
 
-    const dataToExport = appointments.map(a => ({
+    const dataToExport = filteredAppointments.map(a => ({
         Name: a.name,
         Email: a.email,
         Phone: a.phone,
@@ -139,9 +130,9 @@ export default function ReportsPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Appointment Report</CardTitle>
+          <CardTitle>Generate Appointment Report</CardTitle>
           <CardDescription>
-            Select a date range to generate an appointment report.
+            Select a date range to export a report of appointments.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -182,51 +173,61 @@ export default function ReportsPage() {
                     />
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleExport} disabled={loading || appointments.length === 0} className="w-full sm:w-auto">
+                <Button onClick={handleExport} disabled={filteredAppointments.length === 0} className="w-full sm:w-auto">
                     <FileDown className="mr-2 h-4 w-4" />
                     Export Report
                 </Button>
             </div>
         </CardContent>
       </Card>
+      
       {loading && (
           <div className="flex items-center justify-center p-8">
               <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
           </div>
       )}
-      {stats && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Confirmed</CardTitle>
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                  </CardHeader>
-                  <CardContent>
-                      <div className="text-2xl font-bold">{stats.confirmed}</div>
-                      <p className="text-xs text-muted-foreground">out of {stats.total} total appointments</p>
-                  </CardContent>
-              </Card>
-               <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Pending</CardTitle>
-                    <Clock className="h-4 w-4 text-yellow-500" />
-                  </CardHeader>
-                  <CardContent>
-                      <div className="text-2xl font-bold">{stats.pending}</div>
-                       <p className="text-xs text-muted-foreground">awaiting confirmation</p>
-                  </CardContent>
-              </Card>
-               <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Canceled</CardTitle>
-                    <XCircle className="h-4 w-4 text-red-500" />
-                  </CardHeader>
-                  <CardContent>
-                      <div className="text-2xl font-bold">{stats.canceled}</div>
-                       <p className="text-xs text-muted-foreground">have been canceled</p>
-                  </CardContent>
-              </Card>
-          </div>
+
+      {!loading && stats && (
+        <>
+            <div className="border-t pt-6">
+                <h2 className="text-2xl font-bold">All-Time Statistics</h2>
+                <p className="text-muted-foreground">
+                    An overview of all appointments in the system.
+                </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Confirmed</CardTitle>
+                        <CheckCircle className="h-4 w-4 text-green-500" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stats.confirmed}</div>
+                        <p className="text-xs text-muted-foreground">out of {stats.total} total appointments</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Pending</CardTitle>
+                        <Clock className="h-4 w-4 text-yellow-500" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stats.pending}</div>
+                        <p className="text-xs text-muted-foreground">awaiting confirmation</p>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Canceled</CardTitle>
+                        <XCircle className="h-4 w-4 text-red-500" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{stats.canceled}</div>
+                        <p className="text-xs text-muted-foreground">have been canceled</p>
+                    </CardContent>
+                </Card>
+            </div>
+        </>
       )}
     </div>
   );
