@@ -10,6 +10,7 @@ import { format, isToday, isTomorrow } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 import { ArrowRight, PlusCircle, User, CalendarDays } from 'lucide-react';
 import { Badge } from '../ui/badge';
+import { AddAppointmentDialog } from '../appointments/add-appointment-dialog';
 
 const formatDateRelative = (date: Date) => {
   if (isToday(date)) return 'Today';
@@ -55,10 +56,12 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
       <CardHeader>
         <div className="flex items-center justify-between">
             <CardTitle>Upcoming Visits</CardTitle>
-            <Button variant="outline" size="sm" onClick={() => router.push('/appointments')}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                New visit
-            </Button>
+            <AddAppointmentDialog>
+                <Button variant="outline" size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    New visit
+                </Button>
+            </AddAppointmentDialog>
         </div>
         <CardDescription>You have {filteredAppointments.length} appointments for {format(selectedDate, 'MMMM do')}.</CardDescription>
       </CardHeader>
