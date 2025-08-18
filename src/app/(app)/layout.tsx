@@ -170,7 +170,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <LogOut className="h-4 w-4" />
           </Button>
         </header>
-        <main className="flex-1 overflow-y-auto bg-secondary/20">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-secondary/20 p-4 sm:p-6">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );

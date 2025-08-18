@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 export default function ProfilePage() {
   return (
-    <div className="container mx-auto max-w-2xl p-6">
+    <div className="container mx-auto max-w-2xl">
       <div className="mb-6">
         <h1 className="text-3xl font-bold">Settings</h1>
         <p className="text-muted-foreground">

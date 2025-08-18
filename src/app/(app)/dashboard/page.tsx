@@ -119,7 +119,7 @@ export default function DashboardPage() {
 
   if (authLoading || loadingData) {
     return (
-      <div className="space-y-6 p-6">
+      <div className="space-y-6">
         <div className="space-y-2">
             <Skeleton className="h-8 w-1/3" />
             <Skeleton className="h-4 w-1/2" />
@@ -142,7 +142,7 @@ export default function DashboardPage() {
   }
   
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 space-y-6">
         <div>
           <h1 className="text-3xl font-bold">Good morning, Dr. {userData?.name.split(' ')[0]}!</h1>

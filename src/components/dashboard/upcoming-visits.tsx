@@ -67,7 +67,7 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="overflow-x-auto pb-2 -mb-2">
-            <div className="flex justify-between items-center gap-2">
+            <div className="flex items-center gap-2">
                 {getDayPills().map(date => (
                     <DayPill 
                         key={date.toISOString()}
