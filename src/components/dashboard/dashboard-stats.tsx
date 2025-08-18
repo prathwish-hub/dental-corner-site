@@ -3,13 +3,14 @@
 
 import type { UserRole } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Calendar, Clock, CheckCircle, ArrowRight } from 'lucide-react';
+import { Users, Calendar, Clock, CheckCircle, ArrowRight, UserCheck } from 'lucide-react';
+import { format } from 'date-fns';
 
 interface DashboardStatsProps {
   stats: {
-    totalAppointments: number;
-    pendingCount: number;
-    confirmedCount: number;
+    visitsToday: number;
+    visitsThisMonth: number;
+    netPromoterScore: number;
     totalReceptionists: number;
   };
   userRole?: UserRole;
@@ -19,27 +20,24 @@ export function DashboardStats({ stats, userRole }: DashboardStatsProps) {
   const statCards = [
     {
       title: 'Visits Today',
-      value: stats.totalAppointments,
+      value: stats.visitsToday,
       icon: Calendar,
       role: ['admin', 'receptionist'],
-      footer: "8 / 17 today",
-      percentage: "48%",
-      isPrimary: true,
+      footer: format(new Date(), "PPP"),
     },
     {
-      title: 'Visits per month',
-      value: stats.pendingCount,
+      title: 'Visits This Month',
+      value: stats.visitsThisMonth,
       icon: Clock,
       role: ['admin', 'receptionist'],
-      footer: "390 / 520 in July",
-      percentage: "71%",
+      footer: `In ${format(new Date(), "MMMM")}`,
     },
     {
-      title: 'Net Promoter SC',
-      value: stats.confirmedCount,
+      title: 'Net Promoter Score',
+      value: stats.netPromoterScore.toFixed(1),
       icon: CheckCircle,
       role: ['admin', 'receptionist'],
-      footer: "~94% in July",
+      footer: "This month",
     },
     {
       title: 'Total Receptionists',
@@ -53,21 +51,16 @@ export function DashboardStats({ stats, userRole }: DashboardStatsProps) {
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {statCards
-        .filter((card) => {
-            if (card.title === 'Total Receptionists') return false; // Hide this one for now
-            return userRole && card.role.includes(userRole)
-        })
+        .filter((card) => userRole && card.role.includes(userRole))
         .map((card) => (
-          <Card key={card.title} className={`${card.isPrimary ? 'bg-primary/90 text-primary-foreground' : 'bg-secondary/50'}`}>
+          <Card key={card.title}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <card.icon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="flex items-end justify-between">
-                <div className="text-4xl font-bold">{card.footer}</div>
-                {card.percentage && <div className="text-lg font-bold opacity-70">{card.percentage}</div>}
-              </div>
+                <div className="text-2xl font-bold">{card.value}</div>
+                <p className="text-xs text-muted-foreground">{card.footer}</p>
             </CardContent>
           </Card>
         ))}

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { format, isToday, isTomorrow } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
-import { ArrowRight, PlusCircle, User } from 'lucide-react';
+import { ArrowRight, PlusCircle, User, CalendarDays } from 'lucide-react';
 import { Badge } from '../ui/badge';
 
 const formatDateRelative = (date: Date) => {
@@ -20,12 +20,12 @@ const formatDateRelative = (date: Date) => {
 const DayPill = ({ date, selected, onClick }: { date: Date, selected: boolean, onClick: () => void }) => {
   return (
     <Button
-      variant={selected ? 'default' : 'ghost'}
-      className="flex flex-col h-auto p-2 rounded-lg"
+      variant={selected ? 'default' : 'outline'}
+      className="flex flex-col h-auto p-2.5 rounded-lg basis-1/7"
       onClick={onClick}
     >
-      <span className="text-lg font-bold">{format(date, 'dd')}</span>
-      <span className="text-xs text-muted-foreground">{format(date, 'MMM')}</span>
+      <span className="text-sm font-bold">{format(date, 'dd')}</span>
+      <span className="text-xs text-muted-foreground">{format(date, 'EEE')}</span>
     </Button>
   );
 };
@@ -51,19 +51,19 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
   });
 
   return (
-    <Card className="h-full bg-secondary/30">
+    <Card className="h-full">
       <CardHeader>
         <div className="flex items-center justify-between">
             <CardTitle>Upcoming Visits</CardTitle>
-            <Button variant="ghost" size="sm">
+            <Button variant="outline" size="sm" onClick={() => router.push('/appointments')}>
                 <PlusCircle className="mr-2 h-4 w-4" />
-                Create Visit
+                New visit
             </Button>
         </div>
-        <CardDescription>{appointments.length} appointments left today</CardDescription>
+        <CardDescription>You have {filteredAppointments.length} appointments for {format(selectedDate, 'MMMM do')}.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex justify-between items-center gap-1">
+        <div className="flex justify-between items-center gap-2">
             {getDayPills().map(date => (
                 <DayPill 
                     key={date.toISOString()}
@@ -77,7 +77,7 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
         <div className="space-y-3">
           {filteredAppointments.length > 0 ? (
             filteredAppointments.map(appointment => (
-              <div key={appointment.id} className="flex items-center gap-3 p-3 rounded-lg bg-background/50 hover:bg-background transition-colors">
+              <div key={appointment.id} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors">
                  <div className="p-2 rounded-full bg-primary/20">
                      <User className="h-5 w-5 text-primary"/>
                  </div>
@@ -91,8 +91,9 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
               </div>
             ))
           ) : (
-             <div className="text-center py-8 text-muted-foreground">
-                No appointments for {format(selectedDate, 'PPP')}.
+             <div className="text-center py-8 text-muted-foreground flex flex-col items-center justify-center h-48">
+                <CalendarDays className="h-10 w-10 mb-2"/>
+                <p>No appointments for {format(selectedDate, 'PPP')}.</p>
             </div>
           )}
         </div>
