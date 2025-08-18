@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, FileDown, LoaderCircle, CheckCircle, XCircle, Clock } from "lucide-react";
-import { format, startOfDay, endOfDay, isWithinInterval } from "date-fns";
+import { CalendarIcon, FileDown, LoaderCircle, CheckCircle, XCircle, Clock, History } from "lucide-react";
+import { format, startOfDay, endOfDay, isWithinInterval, sub, startOfYear, endOfYear, getYear } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
 import * as XLSX from 'xlsx';
@@ -30,6 +30,9 @@ export default function ReportsPage() {
   const [filteredAppointments, setFilteredAppointments] = useState<Appointment[]>([]);
   const [stats, setStats] = useState<AppointmentStats | null>(null);
   const { toast } = useToast();
+  
+  const [isYearPopoverOpen, setIsYearPopoverOpen] = useState(false);
+  const longPressTimer = useRef<NodeJS.Timeout>();
 
   useEffect(() => {
     const fetchAllAppointments = async () => {
@@ -46,9 +49,9 @@ export default function ReportsPage() {
 
         const newStats: AppointmentStats = { confirmed: 0, pending: 0, canceled: 0, total: 0 };
         for (const appt of fetchedAppointments) {
-            if (Object.keys(newStats).includes(appt.status)) {
-                newStats[appt.status as keyof AppointmentStats]++;
-            }
+             if (appt.status === 'confirmed') newStats.confirmed++;
+             else if (appt.status === 'pending') newStats.pending++;
+             else if (appt.status === 'canceled') newStats.canceled++;
         }
         newStats.total = fetchedAppointments.length;
         setStats(newStats);
@@ -79,7 +82,7 @@ export default function ReportsPage() {
         });
         setFilteredAppointments(filtered);
 
-        if (filtered.length === 0) {
+        if (filtered.length === 0 && dateRange.from && dateRange.to) {
           toast({
             title: "No Data",
             description: "There are no appointments within the selected date range to export.",
@@ -119,6 +122,46 @@ export default function ReportsPage() {
     XLSX.writeFile(workbook, `Appointments_Report_${fromDateStr}_to_${toDateStr}.xlsx`);
   };
 
+  const handleQuickRangeClick = () => {
+      // Short click: set range to last year
+      const today = new Date();
+      setDateRange({ from: sub(today, { years: 1 }), to: today });
+  };
+  
+  const handleYearSelect = (year: number) => {
+    const yearDate = new Date(year, 0, 1);
+    setDateRange({ from: startOfYear(yearDate), to: endOfYear(yearDate) });
+    setIsYearPopoverOpen(false);
+  };
+
+  const handleMouseDown = () => {
+    longPressTimer.current = setTimeout(() => {
+        setIsYearPopoverOpen(true);
+    }, 500); // 500ms for long press
+  };
+
+  const handleMouseUp = () => {
+    if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+    }
+  };
+
+  const handleButtonClick = () => {
+      // This function ensures that if the popover is NOT opened by a long press,
+      // the short-click action is fired.
+      if (!isYearPopoverOpen) {
+          handleQuickRangeClick();
+      }
+  };
+  
+  const availableYears = () => {
+      const currentYear = getYear(new Date());
+      const years = [];
+      for (let i = 0; i < 5; i++) {
+          years.push(currentYear - i);
+      }
+      return years;
+  }
 
   return (
     <div className="space-y-6">
@@ -136,7 +179,7 @@ export default function ReportsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center gap-2">
                <Popover>
                   <PopoverTrigger asChild>
                     <Button
@@ -173,7 +216,39 @@ export default function ReportsPage() {
                     />
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleExport} disabled={filteredAppointments.length === 0} className="w-full sm:w-auto">
+
+                <Popover open={isYearPopoverOpen} onOpenChange={setIsYearPopoverOpen}>
+                    <PopoverTrigger asChild>
+                         <Button
+                            variant="outline"
+                            size="icon"
+                            onMouseDown={handleMouseDown}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseUp} // Clear timer if mouse leaves
+                            onTouchStart={handleMouseDown}
+                            onTouchEnd={handleMouseUp}
+                            onClick={handleButtonClick}
+                         >
+                            <History className="h-4 w-4" />
+                         </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-48 p-2" align="start">
+                        <div className="flex flex-col gap-1">
+                            {availableYears().map(year => (
+                                <Button 
+                                    key={year}
+                                    variant="ghost"
+                                    className="w-full justify-start"
+                                    onMouseUp={() => handleYearSelect(year)}
+                                >
+                                    {year}
+                                </Button>
+                            ))}
+                        </div>
+                    </PopoverContent>
+                </Popover>
+
+                <Button onClick={handleExport} disabled={!dateRange || !dateRange.from || !dateRange.to || filteredAppointments.length === 0} className="w-full sm:w-auto">
                     <FileDown className="mr-2 h-4 w-4" />
                     Export Report
                 </Button>
