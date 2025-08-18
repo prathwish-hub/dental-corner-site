@@ -31,6 +31,7 @@ import { Home, Calendar, Users, Settings, LifeBuoy, LogOut, LoaderCircle, Bell }
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { NotificationDialog } from '@/components/notifications/notification-dialog';
 
 const LogoIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -85,13 +86,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       label: 'Appointments',
       roles: ['admin', 'receptionist'],
     },
-    { 
-      href: '/appointments?filter=pending', 
-      icon: Bell, 
-      label: 'Notifications', 
-      roles: ['admin', 'receptionist'],
-      badge: pendingAppointmentsCount > 0 ? pendingAppointmentsCount : undefined,
-    },
     { href: '/receptionists', icon: Users, label: 'Receptionists', roles: ['admin'] },
     { href: '/profile', icon: Settings, label: 'Settings', roles: ['admin', 'receptionist'] },
   ];
@@ -121,7 +115,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     >
                       <item.icon className="h-5 w-5" />
                       <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
-                      {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
@@ -129,6 +122,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="flex-col items-start gap-4">
+            <div className="w-full p-2 space-y-2 border-t">
+                <NotificationDialog>
+                  <SidebarMenuButton tooltip="Notifications" className="w-full justify-start">
+                    <Bell className="h-5 w-5" />
+                    <span className="group-data-[collapsible=icon]:hidden">Notifications</span>
+                    {pendingAppointmentsCount > 0 && <SidebarMenuBadge>{pendingAppointmentsCount}</SidebarMenuBadge>}
+                  </SidebarMenuButton>
+                </NotificationDialog>
+            </div>
            <div className="flex items-center gap-2 p-2 w-full border-t">
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
