@@ -69,26 +69,14 @@ export function AddAppointmentDialog({ children }: { children: React.ReactNode }
       const newAppointment = {
         ...values,
         preferredDate: Timestamp.fromDate(values.preferredDate),
-        status: 'confirmed', // Or 'pending' if you want to confirm manually
+        status: 'pending',
       };
       
       await addDoc(collection(db, 'appointments'), newAppointment);
 
-      // Send confirmation notification
-      try {
-        await sendConfirmation({
-            ...values,
-            date: format(values.preferredDate, 'PPP'),
-            time: values.preferredTime,
-        });
-      } catch (e: any) {
-         console.error("Error sending confirmation", e.message);
-         // Don't block UI if notification fails, just log it.
-      }
-
       toast({
         title: 'Appointment Created',
-        description: `An appointment for ${values.name} has been scheduled successfully.`,
+        description: `An appointment for ${values.name} has been scheduled and is pending confirmation.`,
       });
       form.reset();
       setOpen(false);

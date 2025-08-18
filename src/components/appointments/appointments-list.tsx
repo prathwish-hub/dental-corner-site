@@ -120,10 +120,6 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
                             <Check className="mr-2 h-4 w-4" />
                             <span>Confirm</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleUpdateStatus('pending')} disabled={isUpdating || appointment.status === 'pending'}>
-                           <Clock className="mr-2 h-4 w-4" />
-                            <span>Set to Pending</span>
-                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleUpdateStatus('canceled')} disabled={isUpdating || appointment.status === 'canceled'}>
                             <X className="mr-2 h-4 w-4" />
                             <span>Cancel</span>
