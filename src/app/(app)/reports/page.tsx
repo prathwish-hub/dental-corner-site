@@ -13,7 +13,7 @@ import { DateRange } from "react-day-picker";
 import * as XLSX from 'xlsx';
 import { collection, getDocs, query, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Appointment } from "@/lib/types";
+import { Appointment, AppointmentStatus } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 
 interface AppointmentStats {
@@ -78,11 +78,13 @@ export default function ReportsPage() {
         });
         setStats({ confirmed: 0, pending: 0, canceled: 0, total: 0 });
       } else {
-         const newStats = fetchedAppointments.reduce((acc, curr) => {
-            acc[curr.status]++;
-            return acc;
-        }, { confirmed: 0, pending: 0, canceled: 0 });
-        setStats({...newStats, total: fetchedAppointments.length });
+        const newStats: Omit<AppointmentStats, 'total'> = { confirmed: 0, pending: 0, canceled: 0 };
+        for (const appt of fetchedAppointments) {
+            if (newStats[appt.status] !== undefined) {
+                newStats[appt.status]++;
+            }
+        }
+        setStats({ ...newStats, total: fetchedAppointments.length });
       }
 
     } catch (error: any) {
