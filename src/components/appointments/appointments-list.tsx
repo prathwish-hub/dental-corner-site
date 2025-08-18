@@ -12,11 +12,10 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Calendar } from '@/components/ui/calendar';
-import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown, MessageCircle } from 'lucide-react';
+import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown } from 'lucide-react';
 import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 import * as XLSX from 'xlsx';
-import { sendSingleReminder } from '@/ai/flows/send-single-reminder-flow';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
@@ -26,8 +25,6 @@ import { cn } from '@/lib/utils';
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-  const [isReminderAlertOpen, setReminderAlertOpen] = useState(false);
 
   const formatDate = (date: string | Timestamp) => {
     if (date instanceof Timestamp) {
@@ -56,20 +53,20 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
             if (notificationResult.success) {
                 toast({
                     title: 'Success',
-                    description: `Appointment confirmed and notifications sent.`,
+                    description: `Appointment confirmed and notification sent.`,
                 });
             } else {
                 toast({
                     variant: 'destructive',
                     title: 'Warning',
-                    description: `Appointment confirmed, but failed to send notifications. ${notificationResult.message}`,
+                    description: `Appointment confirmed, but failed to send notification. ${notificationResult.message}`,
                 });
             }
           } catch (e: any) {
              toast({
                 variant: 'destructive',
                 title: 'Notification Error',
-                description: `Appointment confirmed, but failed to send notifications: ${e.message}`,
+                description: `Appointment confirmed, but failed to send notification: ${e.message}`,
             });
           }
       } else {
@@ -101,41 +98,6 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
     }
   };
 
-  const handleSendReminder = async () => {
-    setIsSending(true);
-    try {
-        const result = await sendSingleReminder({
-            name: appointment.name,
-            phone: appointment.phone,
-            date: formatDate(appointment.preferredDate),
-            time: appointment.preferredTime,
-            service: appointment.service,
-        });
-
-        if (result.success) {
-            toast({
-                title: 'Reminder Sent',
-                description: `A WhatsApp reminder has been sent to ${appointment.name}.`,
-            });
-        } else {
-            toast({
-                variant: 'destructive',
-                title: 'Failed to Send Reminder',
-                description: result.message,
-            });
-        }
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'An unexpected error occurred while sending the reminder.',
-        });
-    } finally {
-        setIsSending(false);
-        setReminderAlertOpen(false);
-    }
-  };
-
   return (
     <Card>
       <CardHeader>
@@ -164,11 +126,6 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
                         <DropdownMenuItem onClick={() => handleUpdateStatus('canceled')} disabled={isUpdating || appointment.status === 'canceled'}>
                             <X className="mr-2 h-4 w-4" />
                             <span>Cancel</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setReminderAlertOpen(true); }} disabled={isSending}>
-                            <MessageCircle className="mr-2 h-4 w-4" />
-                            <span>Send Reminder</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -202,22 +159,6 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         {appointment.message && <p className="text-sm pt-2 italic border-t mt-4">"{appointment.message}"</p>}
 
       </CardContent>
-       <AlertDialog open={isReminderAlertOpen} onOpenChange={setReminderAlertOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Send WhatsApp Reminder?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This will send a reminder message to {appointment.name} at {appointment.phone}. Are you sure?
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleSendReminder} disabled={isSending}>
-                        {isSending ? 'Sending...' : 'Yes, Send Reminder'}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     </Card>
   );
 };
