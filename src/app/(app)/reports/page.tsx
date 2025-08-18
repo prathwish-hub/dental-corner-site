@@ -6,8 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, FileDown, LoaderCircle } from "lucide-react";
-import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { CalendarIcon, FileDown, LoaderCircle, CheckCircle, XCircle, Clock } from "lucide-react";
+import { format, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker";
 import * as XLSX from 'xlsx';
@@ -16,12 +16,31 @@ import { db } from "@/lib/firebase";
 import { Appointment } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 
+interface AppointmentStats {
+    confirmed: number;
+    pending: number;
+    canceled: number;
+    total: number;
+}
+
 export default function ReportsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [loading, setLoading] = useState(false);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [stats, setStats] = useState<AppointmentStats | null>(null);
   const { toast } = useToast();
 
-  const handleExport = async () => {
+  useEffect(() => {
+    if (dateRange?.from && dateRange?.to) {
+        fetchReportData();
+    } else {
+        setAppointments([]);
+        setStats(null);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateRange])
+
+  const fetchReportData = async () => {
     if (!dateRange || !dateRange.from || !dateRange.to) {
       toast({
         variant: "destructive",
@@ -32,6 +51,7 @@ export default function ReportsPage() {
     }
     
     setLoading(true);
+    setStats(null);
 
     try {
       const start = startOfDay(dateRange.from);
@@ -44,46 +64,64 @@ export default function ReportsPage() {
       );
 
       const querySnapshot = await getDocs(appointmentsQuery);
-      const appointments: Appointment[] = [];
+      const fetchedAppointments: Appointment[] = [];
       querySnapshot.forEach((doc) => {
-        appointments.push({ id: doc.id, ...doc.data() } as Appointment);
+        fetchedAppointments.push({ id: doc.id, ...doc.data() } as Appointment);
       });
+      
+      setAppointments(fetchedAppointments);
 
-      if (appointments.length === 0) {
+      if (fetchedAppointments.length === 0) {
         toast({
           title: "No Data",
           description: "There are no appointments within the selected date range.",
         });
-        return;
+        setStats({ confirmed: 0, pending: 0, canceled: 0, total: 0 });
+      } else {
+         const newStats = fetchedAppointments.reduce((acc, curr) => {
+            acc[curr.status]++;
+            return acc;
+        }, { confirmed: 0, pending: 0, canceled: 0 });
+        setStats({...newStats, total: fetchedAppointments.length });
       }
-
-      const dataToExport = appointments.map(a => ({
-          Name: a.name,
-          Email: a.email,
-          Phone: a.phone,
-          Service: a.service,
-          Date: a.preferredDate instanceof Timestamp ? format(a.preferredDate.toDate(), 'PPP') : format(new Date(a.preferredDate), 'PPP'),
-          Time: a.preferredTime,
-          Status: a.status,
-          Message: a.message || '',
-      }));
-
-      const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Appointments");
-      const fromDateStr = format(start, 'yyyy-MM-dd');
-      const toDateStr = format(end, 'yyyy-MM-dd');
-      XLSX.writeFile(workbook, `Appointments_Report_${fromDateStr}_to_${toDateStr}.xlsx`);
 
     } catch (error: any) {
         toast({
             variant: "destructive",
-            title: "Error Generating Report",
+            title: "Error Fetching Data",
             description: error.message || "An unexpected error occurred."
         })
     } finally {
         setLoading(false);
     }
+  }
+
+  const handleExport = async () => {
+    if (appointments.length === 0) {
+        toast({
+            title: "No Data to Export",
+            description: "There is no data for the selected range to export.",
+        });
+        return;
+    }
+
+    const dataToExport = appointments.map(a => ({
+        Name: a.name,
+        Email: a.email,
+        Phone: a.phone,
+        Service: a.service,
+        Date: a.preferredDate instanceof Timestamp ? format(a.preferredDate.toDate(), 'PPP') : format(new Date(a.preferredDate), 'PPP'),
+        Time: a.preferredTime,
+        Status: a.status,
+        Message: a.message || '',
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Appointments");
+    const fromDateStr = format(dateRange!.from!, 'yyyy-MM-dd');
+    const toDateStr = format(dateRange!.to!, 'yyyy-MM-dd');
+    XLSX.writeFile(workbook, `Appointments_Report_${fromDateStr}_to_${toDateStr}.xlsx`);
   };
 
 
@@ -99,7 +137,7 @@ export default function ReportsPage() {
         <CardHeader>
           <CardTitle>Appointment Report</CardTitle>
           <CardDescription>
-            Select a date range to generate an appointment report and export it to Excel.
+            Select a date range to generate an appointment report.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -140,13 +178,52 @@ export default function ReportsPage() {
                     />
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleExport} disabled={loading} className="w-full sm:w-auto">
+                <Button onClick={handleExport} disabled={loading || appointments.length === 0} className="w-full sm:w-auto">
                     {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
-                    Generate Report
+                    Export Report
                 </Button>
             </div>
         </CardContent>
       </Card>
+      {loading && (
+          <div className="flex items-center justify-center p-8">
+              <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
+          </div>
+      )}
+      {stats && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Confirmed</CardTitle>
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  </CardHeader>
+                  <CardContent>
+                      <div className="text-2xl font-bold">{stats.confirmed}</div>
+                      <p className="text-xs text-muted-foreground">out of {stats.total} total appointments</p>
+                  </CardContent>
+              </Card>
+               <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Pending</CardTitle>
+                    <Clock className="h-4 w-4 text-yellow-500" />
+                  </CardHeader>
+                  <CardContent>
+                      <div className="text-2xl font-bold">{stats.pending}</div>
+                       <p className="text-xs text-muted-foreground">awaiting confirmation</p>
+                  </CardContent>
+              </Card>
+               <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Canceled</CardTitle>
+                    <XCircle className="h-4 w-4 text-red-500" />
+                  </CardHeader>
+                  <CardContent>
+                      <div className="text-2xl font-bold">{stats.canceled}</div>
+                       <p className="text-xs text-muted-foreground">have been canceled</p>
+                  </CardContent>
+              </Card>
+          </div>
+      )}
     </div>
   );
 }
