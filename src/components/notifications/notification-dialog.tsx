@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Check, Mail, Phone, Calendar as CalendarIcon, Bell, ArrowRight } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { ScrollArea } from '../ui/scroll-area';
 import { Skeleton } from '../ui/skeleton';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
@@ -74,7 +74,7 @@ export function NotificationDialog({ children }: { children: React.ReactNode }) 
       return;
     };
 
-    const q = query(collection(db, 'appointments'), where('status', '==', 'pending'), where('preferredDate', '>=', new Date()));
+    const q = query(collection(db, 'appointments'), where('status', '==', 'pending'), where('preferredDate', '>=', startOfDay(new Date())));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const appts: Appointment[] = [];
       querySnapshot.forEach((doc) => {
