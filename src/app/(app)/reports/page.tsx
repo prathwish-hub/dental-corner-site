@@ -52,6 +52,7 @@ export default function ReportsPage() {
     
     setLoading(true);
     setStats(null);
+    setAppointments([]);
 
     try {
       const start = startOfDay(dateRange.from);
@@ -78,13 +79,14 @@ export default function ReportsPage() {
         });
         setStats({ confirmed: 0, pending: 0, canceled: 0, total: 0 });
       } else {
-        const newStats: Omit<AppointmentStats, 'total'> = { confirmed: 0, pending: 0, canceled: 0 };
+        const newStats: AppointmentStats = { confirmed: 0, pending: 0, canceled: 0, total: 0 };
         for (const appt of fetchedAppointments) {
             if (newStats[appt.status] !== undefined) {
                 newStats[appt.status]++;
             }
         }
-        setStats({ ...newStats, total: fetchedAppointments.length });
+        newStats.total = fetchedAppointments.length;
+        setStats(newStats);
       }
 
     } catch (error: any) {
