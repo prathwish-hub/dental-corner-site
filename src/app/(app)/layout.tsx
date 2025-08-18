@@ -5,7 +5,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Home, Calendar, Users, Settings, LogOut, LoaderCircle, Bell, PanelLeft } from 'lucide-react';
+import { Home, Calendar, Users, Settings, LogOut, LoaderCircle, Bell, PanelLeft, FileText } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -73,6 +73,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       roles: ['admin', 'receptionist'],
     },
     { href: '/receptionists', icon: Users, label: 'Receptionists', roles: ['admin'] },
+    { href: '/reports', icon: FileText, label: 'Reports', roles: ['admin'] },
     { href: '/profile', icon: Settings, label: 'Settings', roles: ['admin', 'receptionist'] },
   ];
 
