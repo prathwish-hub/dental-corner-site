@@ -12,13 +12,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Calendar } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown, MessageCircle } from 'lucide-react';
-import { format, isSameDay, startOfDay } from 'date-fns';
+import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 import * as XLSX from 'xlsx';
 import { sendSingleReminder } from '@/ai/flows/send-single-reminder-flow';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -220,10 +221,13 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   );
 };
 
+type FilterView = 'day' | 'week' | 'month' | 'year';
+
 export function AppointmentsList() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [filterView, setFilterView] = useState<FilterView>('day');
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('preferredDate', 'desc'));
@@ -241,13 +245,35 @@ export function AppointmentsList() {
     return () => unsubscribe();
   }, []);
 
-  const appointmentsForSelectedDay = useMemo(() => {
-    if (!selectedDate) return appointments; // Show all if no date is selected
+  const filteredAppointments = useMemo(() => {
+    if (!selectedDate) return appointments;
+    
+    let interval;
+    switch(filterView) {
+        case 'day':
+            return appointments.filter((appt) => {
+                const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
+                return isSameDay(apptDate, selectedDate);
+            });
+        case 'week':
+            interval = { start: startOfWeek(selectedDate), end: endOfWeek(selectedDate) };
+            break;
+        case 'month':
+            interval = { start: startOfMonth(selectedDate), end: endOfMonth(selectedDate) };
+            break;
+        case 'year':
+            interval = { start: startOfYear(selectedDate), end: endOfYear(selectedDate) };
+            break;
+        default:
+            return appointments;
+    }
+
     return appointments.filter((appt) => {
         const apptDate = appt.preferredDate instanceof Timestamp ? appt.preferredDate.toDate() : new Date(appt.preferredDate);
-        return isSameDay(apptDate, selectedDate);
+        return isWithinInterval(apptDate, interval);
     });
-  }, [appointments, selectedDate]);
+
+  }, [appointments, selectedDate, filterView]);
   
   const appointmentDates = useMemo(() => {
     const dates = new Set<number>();
@@ -259,7 +285,7 @@ export function AppointmentsList() {
   }, [appointments]);
 
   const handleExport = () => {
-    const dataToExport = appointments.map(a => ({
+    const dataToExport = filteredAppointments.map(a => ({
         Name: a.name,
         Email: a.email,
         Phone: a.phone,
@@ -270,11 +296,26 @@ export function AppointmentsList() {
         Message: a.message || '',
     }));
 
+    if (dataToExport.length === 0) {
+        alert("No data to export for the selected filter.");
+        return;
+    }
+
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Appointments");
-    XLSX.writeFile(workbook, "AppointmentsReport.xlsx");
+    XLSX.writeFile(workbook, `Appointments_Report_${filterView}.xlsx`);
   };
+  
+  const getFilterButtonText = () => {
+      if (!selectedDate) return "All Appointments";
+      switch(filterView) {
+          case 'day': return `Viewing: ${format(selectedDate, 'PPP')}`;
+          case 'week': return `Viewing Week: ${format(startOfWeek(selectedDate), 'MMM d')} - ${format(endOfWeek(selectedDate), 'MMM d')}`;
+          case 'month': return `Viewing Month: ${format(selectedDate, 'MMMM yyyy')}`;
+          case 'year': return `Viewing Year: ${format(selectedDate, 'yyyy')}`;
+      }
+  }
 
   if (loading) {
     return (
@@ -309,7 +350,7 @@ export function AppointmentsList() {
         </Button>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-1 space-y-4">
             <Card>
                 <CardContent className="p-0">
                     <Calendar
@@ -327,25 +368,35 @@ export function AppointmentsList() {
                         modifiersClassNames={{
                             hasAppointment: "has-appointment",
                         }}
-                        footer={
-                            <div className="p-2 border-t">
-                                <Button variant="ghost" className="w-full" onClick={() => setSelectedDate(undefined)}>View All Appointments</Button>
-                            </div>
-                        }
                     />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Filter Options</CardTitle>
+                    <CardDescription>Select a time range to view appointments.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                    <Button onClick={() => setFilterView('day')} variant={filterView === 'day' ? 'default' : 'outline'} disabled={!selectedDate}>Day</Button>
+                    <Button onClick={() => setFilterView('week')} variant={filterView === 'week' ? 'default' : 'outline'} disabled={!selectedDate}>Week</Button>
+                    <Button onClick={() => setFilterView('month')} variant={filterView === 'month' ? 'default' : 'outline'} disabled={!selectedDate}>Month</Button>
+                    <Button onClick={() => setFilterView('year')} variant={filterView === 'year' ? 'default' : 'outline'} disabled={!selectedDate}>Year</Button>
                 </CardContent>
             </Card>
         </div>
         <div className="lg:col-span-2 space-y-4">
-            {appointmentsForSelectedDay.length > 0 ? (
-            appointmentsForSelectedDay.map((appointment) => (
+             <div className="text-sm text-muted-foreground font-medium p-2 rounded-md bg-muted text-center">
+                {getFilterButtonText()}
+            </div>
+            {filteredAppointments.length > 0 ? (
+            filteredAppointments.map((appointment) => (
                 <AppointmentCard key={appointment.id} appointment={appointment} />
             ))
             ) : (
             <div className="col-span-full flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/50 p-12 text-center h-[calc(100%-2rem)]">
                 <CalendarIcon className="h-12 w-12 text-muted-foreground" />
                 <h3 className="mt-4 text-lg font-semibold">No appointments</h3>
-                <p className="text-muted-foreground">There are no appointments scheduled for this day.</p>
+                <p className="text-muted-foreground">There are no appointments scheduled for this time range.</p>
             </div>
             )}
         </div>
