@@ -37,10 +37,10 @@ body {
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    --sidebar-background: 224 71% 4%; /* Dark blue from image */
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-accent: 224 71% 14%; /* Slightly lighter blue for hover */
-    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-background: 0 0% 100%; /* Was dark blue */
+    --sidebar-foreground: 222.2 84% 4.9%; /* Was light text */
+    --sidebar-accent: 210 40% 96.1%; /* Was lighter blue for hover */
+    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
   }
 
   .dark {
@@ -64,9 +64,9 @@ body {
     --input: 217.2 32.6% 17.5%;
     --ring: 217.2 91.2% 59.8%;
 
-    --sidebar-background: 224 71% 4%;
+    --sidebar-background: 222.2 84% 4.9%; /* Dark background for dark mode */
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-accent: 224 71% 14%;
+    --sidebar-accent: 217.2 32.6% 17.5%;
     --sidebar-accent-foreground: 210 40% 98%;
   }
 }

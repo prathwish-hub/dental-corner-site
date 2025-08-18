@@ -79,7 +79,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider>
     <div className="flex min-h-screen w-full bg-muted/40">
-      <aside className={`hidden md:flex flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-20'}`}>
+      <aside className={`hidden md:flex flex-col border-r bg-sidebar/80 text-sidebar-foreground backdrop-blur-lg transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-20'}`}>
         <div className={`flex h-16 items-center px-6 ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
           {isSidebarOpen && <Link href="/dashboard" className="flex items-center gap-2 font-bold text-lg"><LogoIcon className="h-6 w-6" />DentalCorner</Link>}
             <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="rounded-full hover:bg-sidebar-accent">
