@@ -22,7 +22,7 @@ const DayPill = ({ date, selected, onClick }: { date: Date, selected: boolean, o
   return (
     <Button
       variant={selected ? 'default' : 'outline'}
-      className="flex flex-col h-auto p-2.5 rounded-lg basis-1/7"
+      className="flex flex-col h-auto p-2.5 rounded-lg basis-1/7 shrink-0"
       onClick={onClick}
     >
       <span className="text-sm font-bold">{format(date, 'dd')}</span>
@@ -66,15 +66,17 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
         <CardDescription>You have {filteredAppointments.length} appointments for {format(selectedDate, 'MMMM do')}.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex justify-between items-center gap-2">
-            {getDayPills().map(date => (
-                <DayPill 
-                    key={date.toISOString()}
-                    date={date}
-                    selected={format(date, 'yyyy-MM-dd') === format(selectedDate, 'yyyy-MM-dd')}
-                    onClick={() => setSelectedDate(date)}
-                />
-            ))}
+        <div className="overflow-x-auto pb-2 -mb-2">
+            <div className="flex justify-between items-center gap-2">
+                {getDayPills().map(date => (
+                    <DayPill 
+                        key={date.toISOString()}
+                        date={date}
+                        selected={format(date, 'yyyy-MM-dd') === format(selectedDate, 'yyyy-MM-dd')}
+                        onClick={() => setSelectedDate(date)}
+                    />
+                ))}
+            </div>
         </div>
 
         <div className="space-y-3">
