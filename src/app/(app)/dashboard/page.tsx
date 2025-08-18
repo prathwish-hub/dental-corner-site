@@ -16,25 +16,10 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { isSameDay, isSameMonth, startOfMonth } from 'date-fns';
-
-const chartData = [
-  { month: "January", desktop: 186 },
-  { month: "February", desktop: 305 },
-  { month: "March", desktop: 237 },
-  { month: "April", desktop: 73 },
-  { month: "May", desktop: 209 },
-  { month: "June", desktop: 214 },
-  { month: "July", desktop: 254 },
-  { month: "August", desktop: 180 },
-  { month: "September", desktop: 290 },
-  { month: "October", desktop: 220 },
-  { month: "November", desktop: 310 },
-  { month: "December", desktop: 250 },
-]
+import { isSameDay, isSameMonth, format, subMonths, getYear, getMonth } from 'date-fns';
 
 const chartConfig = {
-  desktop: {
+  visits: {
     label: "Visits",
     color: "hsl(var(--primary))",
   },
@@ -93,6 +78,34 @@ export default function DashboardPage() {
     }
   }, [appointments, receptionistsCount]);
 
+  const monthlyVisitData = useMemo(() => {
+    const monthCounts: { [key: string]: number } = {};
+    const today = new Date();
+
+    // Initialize the last 12 months
+    for (let i = 11; i >= 0; i--) {
+        const d = subMonths(today, i);
+        const monthKey = format(d, 'yyyy-MM');
+        monthCounts[monthKey] = 0;
+    }
+
+    // Count appointments
+    appointments.forEach(a => {
+        const apptDate = a.preferredDate instanceof Timestamp ? a.preferredDate.toDate() : new Date(a.preferredDate);
+        const monthKey = format(apptDate, 'yyyy-MM');
+        if (monthKey in monthCounts) {
+            monthCounts[monthKey]++;
+        }
+    });
+
+    // Format for chart
+    return Object.entries(monthCounts).map(([key, value]) => ({
+        month: format(new Date(key), 'MMM'),
+        visits: value,
+    }));
+  }, [appointments]);
+
+
   const upcomingAppointments = useMemo(() => {
     return appointments
       .filter(a => ['pending', 'confirmed'].includes(a.status))
@@ -147,7 +160,7 @@ export default function DashboardPage() {
              <ChartContainer config={chartConfig} className="h-[250px] w-full">
                 <AreaChart
                     accessibilityLayer
-                    data={chartData}
+                    data={monthlyVisitData}
                     margin={{
                         left: -20,
                         right: 12,
@@ -160,7 +173,6 @@ export default function DashboardPage() {
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
-                        tickFormatter={(value) => value.slice(0, 3)}
                     />
                     <YAxis tickLine={false} axisLine={false} tickMargin={8} />
                     <ChartTooltip
@@ -168,24 +180,24 @@ export default function DashboardPage() {
                         content={<ChartTooltipContent indicator="dot" />}
                     />
                      <defs>
-                        <linearGradient id="fillDesktop" x1="0" y1="0" x2="0" y2="1">
+                        <linearGradient id="fillVisits" x1="0" y1="0" x2="0" y2="1">
                         <stop
                             offset="5%"
-                            stopColor="var(--color-desktop)"
+                            stopColor="var(--color-visits)"
                             stopOpacity={0.8}
                         />
                         <stop
                             offset="95%"
-                            stopColor="var(--color-desktop)"
+                            stopColor="var(--color-visits)"
                             stopOpacity={0.1}
                         />
                         </linearGradient>
                     </defs>
                     <Area
-                        dataKey="desktop"
+                        dataKey="visits"
                         type="natural"
-                        fill="url(#fillDesktop)"
-                        stroke="var(--color-desktop)"
+                        fill="url(#fillVisits)"
+                        stroke="var(--color-visits)"
                         stackId="a"
                     />
                 </AreaChart>
