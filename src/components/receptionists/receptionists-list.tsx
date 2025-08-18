@@ -61,7 +61,7 @@ const ReceptionistRow = ({ receptionist }: { receptionist: UserData }) => {
             <TableCell>
                 <div className="flex items-center gap-3">
                     <Avatar>
-                        <AvatarImage src={`https://placehold.co/40x40.png`} data-ai-hint="person portrait" />
+                        <AvatarImage src={`https://placehold.co/40x40/64748b/FFFFFF.png`} data-ai-hint="person avatar" />
                         <AvatarFallback>{getInitials(receptionist.name)}</AvatarFallback>
                     </Avatar>
                     <div>
