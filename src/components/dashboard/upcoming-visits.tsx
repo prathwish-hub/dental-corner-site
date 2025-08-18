@@ -66,7 +66,7 @@ export function UpcomingVisits({ appointments }: { appointments: Appointment[] }
         <CardDescription>You have {filteredAppointments.length} appointments for {format(selectedDate, 'MMMM do')}.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap justify-between items-center gap-2">
+        <div className="flex justify-between items-center gap-2">
             {getDayPills().map(date => (
                 <DayPill 
                     key={date.toISOString()}
