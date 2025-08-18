@@ -38,7 +38,7 @@ export default function ReportsPage() {
         setStats(null);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateRange])
+  }, [dateRange]);
 
   const fetchReportData = async () => {
     if (!dateRange || !dateRange.from || !dateRange.to) {
@@ -81,7 +81,7 @@ export default function ReportsPage() {
       } else {
         const newStats: AppointmentStats = { confirmed: 0, pending: 0, canceled: 0, total: 0 };
         for (const appt of fetchedAppointments) {
-            if (newStats[appt.status] !== undefined) {
+            if (Object.keys(newStats).includes(appt.status)) {
                 newStats[appt.status]++;
             }
         }
@@ -183,7 +183,7 @@ export default function ReportsPage() {
                   </PopoverContent>
                 </Popover>
                 <Button onClick={handleExport} disabled={loading || appointments.length === 0} className="w-full sm:w-auto">
-                    {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                    <FileDown className="mr-2 h-4 w-4" />
                     Export Report
                 </Button>
             </div>
