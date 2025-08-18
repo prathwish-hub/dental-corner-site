@@ -15,7 +15,6 @@ import { Calendar, useDayPicker } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown } from 'lucide-react';
 import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
-import * as XLSX from 'xlsx';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
@@ -238,29 +237,6 @@ export function AppointmentsList() {
     return Array.from(dates).map(time => new Date(time));
   }, [appointments]);
 
-  const handleExport = () => {
-    const dataToExport = filteredAppointments.map(a => ({
-        Name: a.name,
-        Email: a.email,
-        Phone: a.phone,
-        Service: a.service,
-        Date: a.preferredDate instanceof Timestamp ? format(a.preferredDate.toDate(), 'PPP') : format(new Date(a.preferredDate), 'PPP'),
-        Time: a.preferredTime,
-        Status: a.status,
-        Message: a.message || '',
-    }));
-
-    if (dataToExport.length === 0) {
-        alert("No data to export for the selected filter.");
-        return;
-    }
-
-    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Appointments");
-    XLSX.writeFile(workbook, `Appointments_Report_${filterView}.xlsx`);
-  };
-  
   const getFilterButtonText = () => {
       if (filterView === 'pending') return "Viewing: Pending Appointments";
       if (!selectedDate) return "All Appointments";
@@ -299,10 +275,6 @@ export function AppointmentsList() {
               View and manage all scheduled appointments.
             </p>
         </div>
-        <Button onClick={handleExport}>
-            <FileDown className="mr-2 h-4 w-4" />
-            Export to Excel
-        </Button>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-1 space-y-4">
