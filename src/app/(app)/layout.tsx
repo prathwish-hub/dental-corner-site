@@ -105,15 +105,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="mt-auto flex flex-col items-center gap-4 p-4">
              <Tooltip>
-                <TooltipTrigger asChild>
-                    <NotificationDialog>
+                <NotificationDialog>
+                    <TooltipTrigger asChild>
                         <Button variant="ghost" className={`relative rounded-lg ${isSidebarOpen ? 'w-full justify-start gap-3' : 'justify-center'}`}>
                             <Bell className="h-5 w-5" />
                             {isSidebarOpen && <span>Notifications</span>}
-                            {pendingAppointmentsCount > 0 && <span className="absolute top-1 right-1 flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span>}
+                            {pendingAppointmentsCount > 0 && <span className="absolute top-1 right-1 flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/75 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span>}
                         </Button>
-                    </NotificationDialog>
-                </TooltipTrigger>
+                    </TooltipTrigger>
+                </NotificationDialog>
                 {!isSidebarOpen && <TooltipContent side="right">Notifications</TooltipContent>}
             </Tooltip>
             <Link href="/profile" className={`flex items-center gap-3 ${isSidebarOpen ? 'w-full' : ''}`}>
