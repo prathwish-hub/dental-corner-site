@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useSearchParams } from 'next/navigation';
 
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -160,7 +161,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   );
 };
 
-type FilterView = 'day' | 'week' | 'month' | 'year';
+type FilterView = 'day' | 'week' | 'month' | 'year' | 'pending';
 
 export function AppointmentsList() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -168,6 +169,7 @@ export function AppointmentsList() {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [filterView, setFilterView] = useState<FilterView>('day');
   const [month, setMonth] = useState<Date>(new Date());
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('preferredDate', 'desc'));
@@ -185,7 +187,19 @@ export function AppointmentsList() {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const filter = searchParams.get('filter');
+    if (filter === 'pending') {
+        setFilterView('pending');
+        setSelectedDate(undefined);
+    }
+  }, [searchParams])
+
   const filteredAppointments = useMemo(() => {
+    if (filterView === 'pending') {
+        return appointments.filter(a => a.status === 'pending');
+    }
+    
     if (!selectedDate) return appointments;
     
     let interval;
@@ -248,6 +262,7 @@ export function AppointmentsList() {
   };
   
   const getFilterButtonText = () => {
+      if (filterView === 'pending') return "Viewing: Pending Appointments";
       if (!selectedDate) return "All Appointments";
       switch(filterView) {
           case 'day': return `Viewing: ${format(selectedDate, 'PPP')}`;
@@ -296,7 +311,10 @@ export function AppointmentsList() {
                     <Calendar
                         mode="single"
                         selected={selectedDate}
-                        onSelect={setSelectedDate}
+                        onSelect={(date) => {
+                            setSelectedDate(date);
+                            setFilterView('day');
+                        }}
                         month={month}
                         onMonthChange={setMonth}
                         className="w-full"
@@ -309,6 +327,7 @@ export function AppointmentsList() {
                                         const today = new Date();
                                         setSelectedDate(today);
                                         setMonth(today);
+                                        setFilterView('day');
                                     }}
                                 >
                                     Go to Today

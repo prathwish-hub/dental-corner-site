@@ -13,6 +13,7 @@ import {
   SidebarFooter,
   SidebarInset,
   SidebarTrigger,
+  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import {
   DropdownMenu,
@@ -26,8 +27,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Home, Calendar, Users, Settings, LifeBuoy, LogOut, LoaderCircle, UserCircle, Tooth } from 'lucide-react';
-import React from 'react';
+import { Home, Calendar, Users, Settings, LifeBuoy, LogOut, LoaderCircle, Bell } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 const LogoIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -42,12 +45,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, userData, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [pendingAppointmentsCount, setPendingAppointmentsCount] = useState(0);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
     }
   }, [user, loading, router]);
+  
+  useEffect(() => {
+    if (userData?.role === 'admin' || userData?.role === 'receptionist') {
+      const q = query(collection(db, 'appointments'), where('status', '==', 'pending'));
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        setPendingAppointmentsCount(snapshot.size);
+      });
+      return () => unsubscribe();
+    }
+  }, [userData]);
+
 
   if (loading || !user || !userData) {
     return (
@@ -69,6 +84,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       icon: Calendar,
       label: 'Appointments',
       roles: ['admin', 'receptionist'],
+    },
+    { 
+      href: '/appointments?filter=pending', 
+      icon: Bell, 
+      label: 'Notifications', 
+      roles: ['admin', 'receptionist'],
+      badge: pendingAppointmentsCount > 0 ? pendingAppointmentsCount : undefined,
     },
     { href: '/receptionists', icon: Users, label: 'Receptionists', roles: ['admin'] },
     { href: '/profile', icon: Settings, label: 'Settings', roles: ['admin', 'receptionist'] },
@@ -93,12 +115,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <SidebarMenuItem key={item.href}>
                   <Link href={item.href} passHref>
                     <SidebarMenuButton 
-                        isActive={pathname.startsWith(item.href)} 
+                        isActive={pathname.startsWith(item.href.split('?')[0])} 
                         tooltip={item.label}
                         className="data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                     >
                       <item.icon className="h-5 w-5" />
                       <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>
+                      {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                     </SidebarMenuButton>
                   </Link>
                 </SidebarMenuItem>
