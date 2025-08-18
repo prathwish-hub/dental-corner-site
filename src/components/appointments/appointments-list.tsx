@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Calendar } from '@/components/ui/calendar';
+import { Calendar, useDayPicker } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown } from 'lucide-react';
 import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
@@ -20,6 +20,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 
 const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
@@ -170,6 +171,7 @@ export function AppointmentsList() {
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [filterView, setFilterView] = useState<FilterView>('day');
+  const [month, setMonth] = useState<Date>(new Date());
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('preferredDate', 'desc'));
@@ -253,7 +255,7 @@ export function AppointmentsList() {
       if (!selectedDate) return "All Appointments";
       switch(filterView) {
           case 'day': return `Viewing: ${format(selectedDate, 'PPP')}`;
-          case 'week': return `Viewing Week: ${format(startOfWeek(selectedDate), 'MMM d')} - ${format(endOfWeek(selectedDate), 'MMM d')}`;
+          case 'week': return `Viewing Week: ${format(startOfWeek(selectedDate), 'MMM d')} - ${format(endOfWeek(selectedDate), 'MMM d, yyyy')}`;
           case 'month': return `Viewing Month: ${format(selectedDate, 'MMMM yyyy')}`;
           case 'year': return `Viewing Year: ${format(selectedDate, 'yyyy')}`;
       }
@@ -299,9 +301,28 @@ export function AppointmentsList() {
                         mode="single"
                         selected={selectedDate}
                         onSelect={setSelectedDate}
+                        month={month}
+                        onMonthChange={setMonth}
                         className="w-full"
+                         footer={
+                            <div className="px-3 pb-2">
+                                <Button
+                                    variant="outline"
+                                    className="w-full"
+                                    onClick={() => {
+                                        const today = new Date();
+                                        setSelectedDate(today);
+                                        setMonth(today);
+                                    }}
+                                >
+                                    Go to Today
+                                </Button>
+                            </div>
+                        }
                         classNames={{
                           month: "space-y-4 p-3",
+                          caption_label: "flex items-center text-sm font-medium",
+                          caption_dropdowns: "flex items-center gap-1",
                           day_cell: "relative",
                         }}
                         modifiers={{
@@ -309,6 +330,43 @@ export function AppointmentsList() {
                         }}
                         modifiersClassNames={{
                             hasAppointment: "has-appointment",
+                        }}
+                        components={{
+                            Dropdown: ({...props}) => {
+                                const { fromDate, toDate, fromMonth, toMonth, fromYear, toYear } = useDayPicker();
+                                const options = [];
+                                if (props.name === 'months') {
+                                    for(let i = 0; i < 12; i++){
+                                        options.push(<SelectItem key={i} value={i.toString()}>{format(new Date(new Date().setMonth(i)), "MMM")}</SelectItem>)
+                                    }
+                                } else if (props.name === 'years') {
+                                    const a = fromYear?.getFullYear() ?? new Date().getFullYear() - 4;
+                                    const b = toYear?.getFullYear() ?? new Date().getFullYear() + 4;
+                                    for(let i = a; i <= b; i++){
+                                        options.push(<SelectItem key={i} value={i.toString()}>{i}</SelectItem>)
+                                    }
+                                }
+
+                                return (
+                                <Select
+                                  onValueChange={(newValue) => {
+                                      const newDate = new Date(month);
+                                      if (props.name === 'months') {
+                                        newDate.setMonth(parseInt(newValue));
+                                      } else if (props.name === 'years') {
+                                        newDate.setFullYear(parseInt(newValue));
+                                      }
+                                      setMonth(newDate);
+                                  }}
+                                  value={props.value?.toString()}
+                                >
+                                  <SelectTrigger>{format(month, props.name === 'months' ? 'MMM' : 'yyyy')}</SelectTrigger>
+                                  <SelectContent>
+                                    {options}
+                                  </SelectContent>
+                                </Select>
+                              )
+                            }
                         }}
                     />
                 </CardContent>
