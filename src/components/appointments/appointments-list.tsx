@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -16,7 +17,7 @@ import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
 import * as XLSX from 'xlsx';
 import { sendSingleReminder } from '@/ai/flows/send-single-reminder-flow';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isReminderAlertOpen, setReminderAlertOpen] = useState(false);
 
   const formatDate = (date: string | Timestamp) => {
     if (date instanceof Timestamp) {
@@ -130,6 +132,7 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         });
     } finally {
         setIsSending(false);
+        setReminderAlertOpen(false);
     }
   };
 
@@ -143,50 +146,32 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
             </div>
              <div className="flex items-center gap-2">
                 <Badge variant={getStatusVariant(appointment.status)} className="capitalize">{appointment.status}</Badge>
-                <AlertDialog>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleUpdateStatus('confirmed')} disabled={isUpdating || appointment.status === 'confirmed'}>
-                                <Check className="mr-2 h-4 w-4" />
-                                <span>Confirm</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus('pending')} disabled={isUpdating || appointment.status === 'pending'}>
-                               <Clock className="mr-2 h-4 w-4" />
-                                <span>Set to Pending</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUpdateStatus('canceled')} disabled={isUpdating || appointment.status === 'canceled'}>
-                                <X className="mr-2 h-4 w-4" />
-                                <span>Cancel</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={isSending}>
-                                    <MessageCircle className="mr-2 h-4 w-4" />
-                                    <span>Send Reminder</span>
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Send WhatsApp Reminder?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This will send a reminder message to {appointment.name} at {appointment.phone}. Are you sure?
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleSendReminder} disabled={isSending}>
-                                {isSending ? 'Sending...' : 'Yes, Send Reminder'}
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('confirmed')} disabled={isUpdating || appointment.status === 'confirmed'}>
+                            <Check className="mr-2 h-4 w-4" />
+                            <span>Confirm</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('pending')} disabled={isUpdating || appointment.status === 'pending'}>
+                           <Clock className="mr-2 h-4 w-4" />
+                            <span>Set to Pending</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleUpdateStatus('canceled')} disabled={isUpdating || appointment.status === 'canceled'}>
+                            <X className="mr-2 h-4 w-4" />
+                            <span>Cancel</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setReminderAlertOpen(true); }} disabled={isSending}>
+                            <MessageCircle className="mr-2 h-4 w-4" />
+                            <span>Send Reminder</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
       </CardHeader>
@@ -217,6 +202,22 @@ const AppointmentCard = ({ appointment }: { appointment: Appointment }) => {
         {appointment.message && <p className="text-sm pt-2 italic border-t mt-4">"{appointment.message}"</p>}
 
       </CardContent>
+       <AlertDialog open={isReminderAlertOpen} onOpenChange={setReminderAlertOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Send WhatsApp Reminder?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will send a reminder message to {appointment.name} at {appointment.phone}. Are you sure?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleSendReminder} disabled={isSending}>
+                        {isSending ? 'Sending...' : 'Yes, Send Reminder'}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </Card>
   );
 };
