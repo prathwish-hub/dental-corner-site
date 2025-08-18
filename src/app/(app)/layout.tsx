@@ -164,11 +164,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="flex h-14 items-center justify-between border-b bg-card px-4 lg:justify-end">
-          <SidebarTrigger className="lg:hidden" />
-           <Button variant="ghost" className="relative h-8 w-8 rounded-full" onClick={signOut}>
-                <LogOut className="h-4 w-4" />
-          </Button>
+        <header className="flex h-14 items-center justify-between border-b bg-card px-4">
+          <div className="flex items-center gap-2">
+            <SidebarTrigger className="lg:hidden" />
+          </div>
+          <div className="flex flex-1 items-center justify-center">
+            <h1 className="text-xl font-semibold">Dental Corner</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" className="relative h-8 w-8 rounded-full" onClick={signOut}>
+                  <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto bg-secondary/20 p-4 sm:p-6">{children}</main>
       </SidebarInset>
