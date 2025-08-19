@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Calendar, useDayPicker } from '@/components/ui/calendar';
+import { Calendar, useDayPicker, DropdownProps } from '@/components/ui/calendar';
 import { Check, X, Clock, CalendarIcon, Phone, Mail, PhoneCall, FileDown } from 'lucide-react';
 import { format, isSameDay, startOfDay, isWithinInterval, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 import { sendConfirmation } from '@/ai/flows/send-notification-flow';
@@ -319,40 +319,45 @@ export function AppointmentsList() {
                             hasAppointment: "has-appointment",
                         }}
                         components={{
-                            Dropdown: ({...props}) => {
+                            Dropdown: (props: DropdownProps) => {
                                 const { fromDate, toDate, fromMonth, toMonth, fromYear, toYear } = useDayPicker();
-                                const options = [];
-                                if (props.name === 'months') {
-                                    for(let i = 0; i < 12; i++){
-                                        options.push(<SelectItem key={i} value={i.toString()}>{format(new Date(new Date().setMonth(i)), "MMM")}</SelectItem>)
-                                    }
-                                } else if (props.name === 'years') {
-                                    const a = fromYear?.getFullYear() ?? new Date().getFullYear() - 4;
-                                    const b = toYear?.getFullYear() ?? new Date().getFullYear() + 4;
-                                    for(let i = a; i <= b; i++){
-                                        options.push(<SelectItem key={i} value={i.toString()}>{i}</SelectItem>)
-                                    }
-                                }
+                                const { onMonthChange, onYearChange } = props.onChange ? props.onChange : { onMonthChange: ()=>{}, onYearChange: ()=>{} };
 
-                                return (
-                                <Select
-                                  onValueChange={(newValue) => {
-                                      const newDate = new Date(month);
-                                      if (props.name === 'months') {
-                                        newDate.setMonth(parseInt(newValue));
-                                      } else if (props.name === 'years') {
-                                        newDate.setFullYear(parseInt(newValue));
-                                      }
-                                      setMonth(newDate);
-                                  }}
-                                  value={props.value?.toString()}
-                                >
-                                  <SelectTrigger>{format(month, props.name === 'months' ? 'MMM' : 'yyyy')}</SelectTrigger>
-                                  <SelectContent>
-                                    {options}
-                                  </SelectContent>
-                                </Select>
-                              )
+                                const months = [
+                                    "January", "February", "March", "April", "May", "June", 
+                                    "July", "August", "September", "October", "November", "December"
+                                ];
+                                const years: number[] = [];
+                                for(let i = fromYear?.getFullYear() ?? new Date().getFullYear() - 5; i <= (toYear?.getFullYear() ?? new Date().getFullYear() + 5); i++){
+                                    years.push(i);
+                                }
+                                
+                                if(props.name === "months"){
+                                    return (
+                                        <Select
+                                            onValueChange={(newValue) => { onMonthChange(new Date(month.setMonth(parseInt(newValue)))) }}
+                                            value={props.value?.toString()}
+                                            >
+                                            <SelectTrigger>{format(month, 'MMM')}</SelectTrigger>
+                                            <SelectContent>
+                                                {months.map((m, i) => <SelectItem key={m} value={i.toString()}>{m}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    )
+                                } else if(props.name === "years"){
+                                    return (
+                                        <Select
+                                            onValueChange={(newValue) => { onYearChange(new Date(month.setFullYear(parseInt(newValue)))) }}
+                                            value={props.value?.toString()}
+                                            >
+                                            <SelectTrigger>{format(month, 'yyyy')}</SelectTrigger>
+                                            <SelectContent>
+                                                {years.map((y) => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    )
+                                }
+                                return null;
                             }
                         }}
                     />
